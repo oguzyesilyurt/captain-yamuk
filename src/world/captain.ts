@@ -67,6 +67,25 @@ const envelope = (t: number) => smooth(0, 0.14, t) * (1 - smooth(0.78, 1, t));
 /** Sağa/sola simetrik parçalar için yardımcı */
 const SIDES = [1, -1] as const;
 
+/**
+ * Tek bacak yürüme döngüsü (faz 0..2π). [0, π): duruş, kalça -1 → +1 doğrusal (ayak geri);
+ * [π, 2π): salınım, kosinüsle +1 → -1 (ayak öne), lift diz bükümü 0..1.
+ */
+function gait(phase: number): { hip: number; lift: number } {
+  const TAU = Math.PI * 2;
+  const q = ((phase % TAU) + TAU) % TAU;
+  if (q < Math.PI) return { hip: (2 * q) / Math.PI - 1, lift: 0 };
+  const u = (q - Math.PI) / Math.PI; // 0..1
+  return { hip: Math.cos(u * Math.PI), lift: Math.sin(u * Math.PI) };
+}
+
+/** Kalça ekleminden taban altına bacak boyu (m, ölçek 1). */
+const LEG_LEN = 0.83;
+/** Hıza bağlı tek adım uzunluğu (m): sakin yürüyüşte kısa, koşuda uzun. */
+function stepLength(speed: number): number {
+  return Math.min(1.15, 0.32 + 0.26 * speed);
+}
+
 export class Captain {
   readonly group = new THREE.Group();
   look: CaptainLook;
@@ -94,6 +113,8 @@ export class Captain {
   private pose = zeroPose();
   private phase = 0;
   private walkW = 0;
+  /** Hıza göre hesaplanan kalça salınım açısı (rad). */
+  private swing = 0;
   private runW = 0;
   private time = 0;
   private blinkIn = 2.5;
@@ -408,23 +429,33 @@ export class Captain {
     return this.action?.kind ?? null;
   }
 
-  /** speed: yatay hız (m/s). Yürüme ~1.6, koşu ~3.4. */
+  /** speed: gerçek yatay hız (m/s). Yürüme ~1.25, koşu ~2.9. */
   update(dt: number, speed: number): void {
     this.time += dt;
     const t = this.time;
-    const walkT = smooth(0.08, 1.2, speed);
-    const runT = smooth(2.2, 3.2, speed);
-    const k = 1 - Math.exp(-dt * 8);
+    const walkT = smooth(0.05, 0.55, speed);
+    const runT = smooth(2.0, 2.8, speed);
+    const k = 1 - Math.exp(-dt * 10);
     this.walkW += (walkT - this.walkW) * k;
     this.runW += (runT - this.runW) * k;
-    this.phase += dt * Math.PI * 2 * (0.9 + 0.55 * Math.max(speed, 0.6 * this.walkW));
+    // Ayak kaymasız döngü: adım uzunluğu hızla büyür, kadans = hız / adım.
+    // Bir adım = π faz; basan ayak bedene göre tam hız kadar geriye gider.
+    const legLen = LEG_LEN * this.group.scale.x;
+    const step = stepLength(speed) * this.group.scale.x;
+    if (speed > 0.02) this.phase += (dt * Math.PI * speed) / step;
+    else if (this.walkW > 0.01) {
+      // dururken bacaklar en yakın duruş fazına (sp ≈ 0) yerleşir
+      const target = Math.round(this.phase / Math.PI) * Math.PI;
+      this.phase += (target - this.phase) * (1 - Math.exp(-dt * 6));
+    }
+    this.swing = Math.asin(Math.min(0.85, step / (2 * legLen)));
 
     const P = this.pose;
     const p = this.phase;
     const w = this.walkW;
     const r = this.runW;
     const sp = Math.sin(p);
-    const cp = Math.cos(p);
+    const cp = Math.cos(p); void cp;
 
     // ---- bekleme: nefes, ağırlık aktarımı, etrafa bakınma
     const breath = Math.sin(t * 1.7);
@@ -453,13 +484,16 @@ export class Captain {
 
     // ---- yürüme / koşu döngüsü
     if (w > 0.001) {
-      const A = w * (0.55 + 0.25 * r); // kalça salınımı
-      const Kn = w * (0.7 + 0.6 * r);
-      const Ar = w * (0.45 + 0.55 * r);
-      P.lHipRx = -sp * A;
-      P.rHipRx = sp * A;
-      P.lKnRx = 0.05 + Kn * Math.max(0, cp) + 0.1 * w;
-      P.rKnRx = 0.05 + Kn * Math.max(0, -cp) + 0.1 * w;
+      const A = w * this.swing; // kalça salınımı: adım uzunluğundan (ayak kaymaz)
+      const Kn = w * (0.35 + this.swing * 0.9 + 0.5 * r);
+      const Ar = w * (0.18 + this.swing * 0.7 + 0.35 * r);
+      // Duruşta kalça açısı doğrusal: basan ayak bedene göre sabit hızla geri gider = yerde sabit.
+      // Salınımda kosinüsle öne döner; diz yalnızca salınımda bükülür (ayak yerden kalkar).
+      const lg = gait(p), rg = gait(p + Math.PI);
+      P.lHipRx = lg.hip * A;
+      P.rHipRx = rg.hip * A;
+      P.lKnRx = 0.03 + Kn * lg.lift;
+      P.rKnRx = 0.03 + Kn * rg.lift;
       P.lAnRx = -(P.lHipRx + P.lKnRx) * 0.7;
       P.rAnRx = -(P.rHipRx + P.rKnRx) * 0.7;
       P.lShRx = sp * Ar;
@@ -468,7 +502,11 @@ export class Captain {
       P.rElRx = -0.25 - 0.9 * r * w - 0.15 * Math.max(0, sp) * w;
       P.lShRz = 0.1 + 0.08 * r;
       P.rShRz = -0.1 - 0.08 * r;
-      P.rootY += w * (0.02 + 0.03 * r) * Math.abs(cp) - 0.02 * w - 0.03 * r;
+      // Pelvis, basan düz bacağın yayını izler: bacaklar açıldıkça alçalır, ayak yerden kalkmaz.
+      const legLenS = LEG_LEN * this.group.scale.x;
+      // basan bacak: duruşta olan (lift = 0) bacağın açısı
+      const stanceHip = lg.lift === 0 ? P.lHipRx : P.rHipRx;
+      P.rootY += -legLenS * (1 - Math.cos(stanceHip)) / this.group.scale.x - 0.012 * w - 0.03 * r;
       P.rootRz += 0.035 * sp * w;
       P.spineRx += 0.05 * w + 0.16 * r;
       P.spineRy = 0.1 * sp * w;

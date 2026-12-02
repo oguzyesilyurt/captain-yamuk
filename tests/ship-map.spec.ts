@@ -50,9 +50,9 @@ test('bağlantılı gemi: kapılar, merdiven, çarpışma ve nesne durumu', asyn
     s.pos.set(0, 1.8); s.az = Math.PI / 2;
   });
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(2800);
+  // sakin yürüme hızı (1,25 m/s): sahanlığa varana dek yürü
+  await expect.poll(() => page.evaluate(() => (window as any).__cabin.captain.group.position.y), { timeout: 8000 }).toBeCloseTo(1.2);
   await page.keyboard.up('KeyW');
-  expect(await page.evaluate(() => (window as any).__cabin.captain.group.position.y)).toBeCloseTo(1.2);
   await page.screenshot({ path: 'artifacts/ship-map/stairs-top.png' });
   await visit('bridge'); await visit('stairs'); await visit('deck');
   // Açık güvertenin kenarını koşarak geçemez.

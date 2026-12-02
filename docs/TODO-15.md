@@ -6,7 +6,7 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] A1. DP sol joystick takılması: pointerId takibi; pointerup/pointercancel/lostpointercapture/blur'da sıfırlama. İlk kullanımda kısa eğitim ("Sol: gemiyi kaydır, Sağ: burnu çevir"). İticilerde ok/köpük geri bildirimi.
 - [x] A2. Butonlara geç tepki: pointerdown ile tetikleme, touch-action: manipulation, büyük dokunma alanı, anında basılma animasyonu. Görünmez katmanların dokunmayı engellemediğinin kontrolü.
 - [x] A3. FPS: tüm sahnelerde renderer.info ile draw call/üçgen ölçümü. TikTuk'ta statik geometri birleştirme, trafik/ağaç InstancedMesh, LOD, araç çevresinde küçük gölge frustumu, döngüde nesne oluşturmama. "Yüksek" kalite: pixelRatio min(dpr,2), antialias, dinamik çözünürlük yüksek kaliteyi ezmesin. Hedef: orta segment telefonda 50+ FPS.
-- [ ] A4. Yürüyüş: hıza bağlı adım uzunluğu, ayak kayması yok, animasyon gerçek hızla senkron, daha sakin yürüme hızı.
+- [x] A4. Yürüyüş: hıza bağlı adım uzunluğu, ayak kayması yok, animasyon gerçek hızla senkron, daha sakin yürüme hızı.
 - [ ] A5. Kayıt: kaldığı yerden devam (sahne, konum, saat, görevler, mesajlar). Menüde "Devam Et". Cihaz başına save, backend yok.
 - [ ] A6. Yatay ekran zorunluluğu: Android'de fullscreen + screen.orientation.lock; iOS'ta dikeyken tam ekran "telefonu yan çevir" katmanı.
 - [ ] A7. PWA ikonu: yamuk can simidi + içinde küçük dümen; tüm boyutlar, maskable, apple-touch-icon.

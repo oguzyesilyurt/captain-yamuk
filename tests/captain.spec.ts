@@ -86,3 +86,65 @@ for (const [id, hook, button] of cases) {
     expect(errors).toEqual([]);
   });
 }
+
+test('yürüyüş: adım hıza bağlı, basan ayak kaymıyor, sakin yürüme hızı', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('http://127.0.0.1:5173/captain-yamuk/');
+  await expect(page.locator('#splash')).toHaveCount(0);
+  await page.locator('[data-id=hunt]').click();
+  await expect(page.locator('.veil')).toBeHidden();
+  const result = await page.evaluate(async () => {
+    const THREE = await import('/captain-yamuk/node_modules/.vite/deps/three.js' as string).catch(() => null);
+    const cap = (window as any).__hunt.captain;
+    const g = cap.group;
+    const V = g.position.constructor;
+    const measure = (speed: number) => {
+      const dt = 1 / 60;
+      let x = 0;
+      const frames: { lx: number; ly: number; rx: number; ry: number; lk: number; rk: number }[] = [];
+      for (let i = 0; i < 240; i++) {
+        x += speed * dt;
+        g.position.set(x, 0, 0);
+        g.rotation.y = Math.PI / 2; // yerel +z (yüz) → dünya +x yönüne yürü
+        cap.update(dt, speed);
+        g.updateMatrixWorld(true);
+        const l = new V(), r = new V();
+        cap.ankle.l.getWorldPosition(l);
+        cap.ankle.r.getWorldPosition(r);
+        if (i >= 60) frames.push({ lx: l.x, ly: l.y, rx: r.x, ry: r.y, lk: cap.knee.l.rotation.x, rk: cap.knee.r.rotation.x });
+      }
+      // Duruştaki (dizi bükülmemiş) ayağın dünyadaki yatay kayması ve yükseklik oynaması
+      let slide = 0, planted = 0, steps = 0, prevLow = '', yMin = 9, yMax = -9;
+      for (let i = 1; i < frames.length; i++) {
+        const a = frames[i - 1], b = frames[i];
+        for (const k of ['l', 'r'] as const) {
+          const ka = k === 'l' ? a.lk : a.rk, kb = k === 'l' ? b.lk : b.rk;
+          if (ka < 0.035 && kb < 0.035) {
+            const y = k === 'l' ? b.ly : b.ry;
+            yMin = Math.min(yMin, y); yMax = Math.max(yMax, y);
+            slide += Math.abs((k === 'l' ? b.lx - a.lx : b.rx - a.rx));
+            planted++;
+          }
+        }
+        const low = b.lk < b.rk ? 'l' : 'r';
+        if (prevLow && low !== prevLow) steps++;
+        prevLow = low;
+      }
+      const dist = speed * (frames.length - 1) * dt;
+      // kaymayı yerde geçen sürede alınan yola oranla
+      return { slideRatio: slide / Math.max(1e-6, speed * planted * dt), stepLen: dist / Math.max(1, steps), planted, bob: yMax - yMin };
+    };
+    void THREE;
+    return { walk: measure(1.25), run: measure(2.9), slow: measure(0.6) };
+  });
+  console.log(JSON.stringify(result));
+  // Basan ayak yürüme yolunun en fazla %20'si kadar kayar (önce >%60).
+  expect(result.walk.slideRatio).toBeLessThan(0.2);
+  expect(result.slow.slideRatio).toBeLessThan(0.2);
+  expect(result.run.slideRatio).toBeLessThan(0.25);
+  // Basan ayak yerden kalkmaz/gömülmez (±1,5 cm).
+  expect(result.walk.bob).toBeLessThan(0.03);
+  // Adım uzunluğu hızla büyür.
+  expect(result.run.stepLen).toBeGreaterThan(result.walk.stepLen * 1.3);
+  expect(result.walk.stepLen).toBeGreaterThan(result.slow.stepLen);
+});

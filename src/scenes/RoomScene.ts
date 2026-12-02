@@ -11,8 +11,9 @@ import { h, type UI } from '../ui/ui';
 import { Captain } from '../world/captain';
 import type { Collider, Room } from '../world/room';
 
-const WALK = 1.7;
-const RUN = 3.5;
+/** Sakin yürüme ve koşu hızları (m/s). */
+const WALK = 1.25;
+const RUN = 2.9;
 export const RADIUS = 0.27;
 
 export interface Interactable {
@@ -63,6 +64,7 @@ export abstract class RoomScene extends GameScene {
 
   // arayüz
   private joy = new Joystick('Hareket joystick');
+  private animSpeed = 0;
   protected hudEl: HTMLElement;
   private actBtn: HTMLButtonElement;
   private actIco = h('span', { class: 'cb-act-ico' }, '✋');
@@ -292,9 +294,13 @@ export abstract class RoomScene extends GameScene {
     const a = 1 - Math.exp(-dt * (speed > 0 ? 10 : 14));
     this.vel.x += ((wx / wl) * speed - this.vel.x) * a;
     this.vel.y += ((wz / wl) * speed - this.vel.y) * a;
+    const px = this.pos.x, pz = this.pos.y;
     this.pos.x += this.vel.x * dt;
     this.pos.y += this.vel.y * dt;
     this.collide();
+    // Animasyon gerçek yer değiştirmeyle senkron: duvara yürürken yerinde koşmaz.
+    const moved = dt > 0 ? Math.hypot(this.pos.x - px, this.pos.y - pz) / dt : 0;
+    this.animSpeed += (moved - this.animSpeed) * (1 - Math.exp(-dt * 18));
 
     const v = this.vel.length();
     if (v > 0.15 && !locked) {
@@ -305,7 +311,7 @@ export abstract class RoomScene extends GameScene {
     }
     this.captain.group.position.set(this.pos.x, this.room.floorHeight(this.pos.x, this.pos.y), this.pos.y);
     this.captain.group.rotation.y = this.yaw;
-    this.captain.update(dt, v);
+    this.captain.update(dt, this.animSpeed);
   }
 
   private turnTo(target: number, dt: number, rate: number): void {
