@@ -11,6 +11,8 @@ export interface FrameStats {
   pixelRatio: number;
   drawCalls: number;
   triangles: number;
+  geometries: number;
+  textures: number;
 }
 
 /** Renderer, oyun döngüsü, duraklatma, dinamik çözünürlük ve FPS ölçümü. */
@@ -18,7 +20,7 @@ export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scenes: SceneManager;
   quality: QualityProfile;
-  stats: FrameStats = { fps: 0, scale: 1, pixelRatio: 1, drawCalls: 0, triangles: 0 };
+  stats: FrameStats = { fps: 0, scale: 1, pixelRatio: 1, drawCalls: 0, triangles: 0, geometries: 0, textures: 0 };
 
   private scale = 1;
   private pauses = new Set<PauseReason>();
@@ -48,6 +50,8 @@ export class Engine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Gölge + ana + kaplama geçişlerinin toplamını ölçmek için kare başında elle sıfırlanır.
+    this.renderer.info.autoReset = false;
 
     this.scenes = new SceneManager(this.renderer, () => this.quality, () => this.size());
     this.scenes.onChange(() => this.applyQuality(this.quality));
@@ -146,6 +150,8 @@ export class Engine {
       this.stats.fps = (this.frames * 1000) / span;
       this.stats.drawCalls = this.renderer.info.render.calls;
       this.stats.triangles = this.renderer.info.render.triangles;
+      this.stats.geometries = this.renderer.info.memory.geometries;
+      this.stats.textures = this.renderer.info.memory.textures;
       this.frames = 0;
       this.sampleStart = now;
       this.adaptResolution(this.stats.fps);
@@ -157,6 +163,7 @@ export class Engine {
     // aksi halde düşük FPS'de ve ekran görüntülerinde boş bir kare görünür.
     const s = this.scenes.current;
     if (s) {
+      this.renderer.info.reset();
       s.update(dt, this.elapsed);
       this.renderer.render(s.scene, s.camera);
       s.renderOverlay(this.renderer);

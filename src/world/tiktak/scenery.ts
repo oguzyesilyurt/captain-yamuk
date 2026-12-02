@@ -4,6 +4,7 @@ import { MeshBucket, creased, lathe, mat, roundedPlan, roundedRect, slab, wrapBa
 import type { Sea } from '../sea';
 import { LAND_Y, LOT, inLot, type Track } from './route';
 import { AIRPORT_FLAT, fbm, type Terrain } from './terrain';
+import { LodInstances } from '../lodInstances';
 import { bannerTexture, curtainTexture, houseTexture, runwayTexture } from './textures';
 
 const G = LAND_Y - 0.35; // düz zemin
@@ -17,7 +18,7 @@ function rng(seed: number): () => number {
 }
 
 // ------------------------------------------------------------ ağaçlar
-function blobCanopy(): THREE.BufferGeometry {
+function blobCanopy(detail = 2): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const blobs: [number, number, number, number][] = [
     [0, 4.2, 0, 2.2],
@@ -26,7 +27,7 @@ function blobCanopy(): THREE.BufferGeometry {
     [0.2, 5.3, -0.3, 1.4],
   ];
   for (const [x, y, z, r] of blobs) {
-    const g = new THREE.IcosahedronGeometry(r, 3);
+    const g = new THREE.IcosahedronGeometry(r, detail);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const vx = p.getX(i);
@@ -42,7 +43,7 @@ function blobCanopy(): THREE.BufferGeometry {
   return creased(m, Math.PI * 0.6);
 }
 
-function cypressCanopy(): THREE.BufferGeometry {
+function cypressCanopy(segments = 12): THREE.BufferGeometry {
   return lathe(
     [
       [0.01, 1.6],
@@ -53,12 +54,12 @@ function cypressCanopy(): THREE.BufferGeometry {
       [0.55, 8.7],
       [0.01, 9.4],
     ],
-    14,
+    segments,
   );
 }
 
-function trunkGeo(): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(0.22, 0.36, 3.4, 8, 1, true);
+function trunkGeo(segments = 8): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.22, 0.36, 3.4, segments, 1, true);
   g.translate(0, 1.7, 0);
   return g;
 }
@@ -104,38 +105,31 @@ function placeTrees(track: Track, terrain: Terrain, count: number, rand: () => n
   return out;
 }
 
-function treeMeshes(list: Placement[], rand: () => number): THREE.Object3D[] {
+/** Ağaçlar hücreli LOD: yakında detaylı + gölgeli, uzakta sade + gölgesiz, çok uzakta gizli. */
+function treeMeshes(list: Placement[], rand: () => number): LodInstances[] {
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#7a5537', roughness: 0.95 });
   const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 });
-  const trunk = new THREE.InstancedMesh(trunkGeo(), trunkMat, list.length);
-  const round = list.filter((p) => p.kind === 0);
-  const cyp = list.filter((p) => p.kind === 1);
-  const roundMesh = new THREE.InstancedMesh(blobCanopy(), leafMat, round.length);
-  const cypMesh = new THREE.InstancedMesh(cypressCanopy(), leafMat, cyp.length);
   const greens = ['#5f9e3e', '#6fae47', '#4f8c3a', '#7bb14d', '#8aa845'].map((c) => new THREE.Color(c));
   const dark = ['#3f7a3a', '#4a8540', '#356b33'].map((c) => new THREE.Color(c));
-  const c = new THREE.Color();
-  list.forEach((p, i) => trunk.setMatrixAt(i, mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s * (p.kind ? 0.8 : 1), p.s * (p.kind ? 0.7 : 1), p.s * (p.kind ? 0.8 : 1))));
-  round.forEach((p, i) => {
-    roundMesh.setMatrixAt(i, mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s));
-    roundMesh.setColorAt(i, c.copy(greens[Math.floor(rand() * greens.length)]).offsetHSL(0, 0, (rand() - 0.5) * 0.06));
-  });
-  cyp.forEach((p, i) => {
-    cypMesh.setMatrixAt(i, mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s * 0.95, p.s * (0.9 + rand() * 0.35), p.s * 0.95));
-    cypMesh.setColorAt(i, c.copy(dark[Math.floor(rand() * dark.length)]));
-  });
-  for (const m of [trunk, roundMesh, cypMesh]) {
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    m.computeBoundingSphere();
-    m.castShadow = true;
-    m.receiveShadow = true;
-  }
-  return [trunk, roundMesh, cypMesh];
+  const trunks = list.map((p) => ({ matrix: mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s * (p.kind ? 0.8 : 1), p.s * (p.kind ? 0.7 : 1), p.s * (p.kind ? 0.8 : 1)) }));
+  const round = list.filter((p) => p.kind === 0).map((p) => ({
+    matrix: mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s),
+    color: greens[Math.floor(rand() * greens.length)].clone().offsetHSL(0, 0, (rand() - 0.5) * 0.06),
+  }));
+  const cyp = list.filter((p) => p.kind === 1).map((p) => ({
+    matrix: mat(p.x, p.y - 0.2, p.z, 0, p.r, 0, p.s * 0.95, p.s * (0.9 + rand() * 0.35), p.s * 0.95),
+    color: dark[Math.floor(rand() * dark.length)].clone(),
+  }));
+  const opts = { cell: 90, near: 140, far: 1100, receiveShadow: true };
+  return [
+    new LodInstances(trunks, trunkGeo(8), trunkGeo(4), trunkMat, { ...opts, far: 420 }),
+    new LodInstances(round, blobCanopy(2), blobCanopy(1), leafMat, opts),
+    new LodInstances(cyp, cypressCanopy(12), cypressCanopy(6), leafMat, opts),
+  ];
 }
 
 // ------------------------------------------------------------ evler
-function houseMeshes(track: Track, terrain: Terrain, rand: () => number, count: number): THREE.Object3D[] {
+function houseMeshes(track: Track, terrain: Terrain, rand: () => number, count: number): LodInstances[] {
   const spots: { x: number; z: number; y: number; r: number; s: number; f: number }[] = [];
   let guard = 0;
   while (spots.length < count && guard++ < count * 40) {
@@ -164,24 +158,14 @@ function houseMeshes(track: Track, terrain: Terrain, rand: () => number, count: 
   const roofG = creased(roof, 0.8);
   const wallMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: wallTex, roughness: 0.9 });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 });
-  const bodies = new THREE.InstancedMesh(body, wallMat, spots.length);
-  const roofs = new THREE.InstancedMesh(roofG, roofMat, spots.length);
   const walls = ['#f6ead6', '#f3d9c2', '#e9efe9', '#f7e3a8', '#dfe8f2', '#f2d0c4'].map((c) => new THREE.Color(c));
   const tiles = ['#c4553a', '#b64a32', '#d06a45', '#a9442f'].map((c) => new THREE.Color(c));
-  spots.forEach((p, i) => {
-    const hy = p.f === 2 ? 1.6 : 1; // kat
-    bodies.setMatrixAt(i, mat(p.x, p.y - 0.6, p.z, 0, p.r, 0, p.s, hy, p.s));
-    roofs.setMatrixAt(i, mat(p.x, p.y - 0.6 + 6 * hy - 0.1, p.z, 0, p.r, 0, p.s, p.s, p.s));
-    bodies.setColorAt(i, walls[Math.floor(rand() * walls.length)]);
-    roofs.setColorAt(i, tiles[Math.floor(rand() * tiles.length)]);
-  });
-  for (const m of [bodies, roofs]) {
-    m.instanceMatrix.needsUpdate = true;
-    m.instanceColor!.needsUpdate = true;
-    m.computeBoundingSphere();
-    m.castShadow = true;
-    m.receiveShadow = true;
-  }
+  const bodyItems = spots.map((p) => ({ matrix: mat(p.x, p.y - 0.6, p.z, 0, p.r, 0, p.s, p.f === 2 ? 1.6 : 1, p.s), color: walls[Math.floor(rand() * walls.length)] }));
+  const roofItems = spots.map((p) => ({ matrix: mat(p.x, p.y - 0.6 + 6 * (p.f === 2 ? 1.6 : 1) - 0.1, p.z, 0, p.r, 0, p.s, p.s, p.s), color: tiles[Math.floor(rand() * tiles.length)] }));
+  // evler zaten sade: aynı geometri, uzakta yalnızca gölge kapanır
+  const opts = { cell: 120, near: 170, far: 1200, receiveShadow: true };
+  const bodies = new LodInstances(bodyItems, body, body, wallMat, opts);
+  const roofs = new LodInstances(roofItems, roofG, roofG, roofMat, opts);
   return [bodies, roofs];
 }
 
@@ -418,6 +402,10 @@ function airport(group: THREE.Group, quality: number): void {
 export interface Scenery {
   group: THREE.Group;
   update(dt: number, t: number, sea: Sea): void;
+  /** Kamera konumuna göre ağaç/ev LOD seçimi. */
+  lod(cam: THREE.Vector3): void;
+  setShadows(on: boolean): void;
+  readonly lods: LodInstances[];
 }
 
 /** Ağaçlar, evler, havalimanı, kalkan uçak ve tekneler. quality: 0 düşük, 1 orta, 2 yüksek. */
@@ -425,8 +413,8 @@ export function buildScenery(track: Track, terrain: Terrain, quality: number): S
   const group = new THREE.Group();
   const rand = rng(20261202);
   const trees = placeTrees(track, terrain, [260, 480, 720][quality], rand);
-  group.add(...treeMeshes(trees, rand));
-  group.add(...houseMeshes(track, terrain, rand, [16, 26, 34][quality]));
+  const lods = [...treeMeshes(trees, rand), ...houseMeshes(track, terrain, rand, [16, 26, 34][quality])];
+  for (const l of lods) group.add(l.group);
   airport(group, quality);
 
   // kalkış yapan uçak
@@ -445,6 +433,13 @@ export function buildScenery(track: Track, terrain: Terrain, quality: number): S
   const PLANE_CYCLE = 52;
   return {
     group,
+    lods,
+    lod(cam: THREE.Vector3) {
+      for (const l of lods) l.update(cam);
+    },
+    setShadows(on: boolean) {
+      for (const l of lods) l.setShadows(on);
+    },
     update(dt: number, t: number, sea: Sea) {
       // uçak: pistte hızlan → kalk → uzaklaş
       const ct = (t + 20) % PLANE_CYCLE;

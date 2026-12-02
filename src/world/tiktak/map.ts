@@ -127,7 +127,7 @@ export class TikTakWorld {
   readonly group = new THREE.Group();
   readonly track = new Track();
   readonly terrain = new Terrain(this.track);
-  private scenery: Scenery;
+  readonly scenery: Scenery;
   private arms: Arm[] = [];
   private beacons: THREE.MeshBasicMaterial;
   private green = new THREE.MeshBasicMaterial({ color: '#36e07a' });

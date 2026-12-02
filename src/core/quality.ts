@@ -18,7 +18,8 @@ export interface QualityProfile {
 export const QUALITY_PROFILES: Record<QualityLevel, QualityProfile> = {
   low: { level: 'low', maxPixelRatio: 1, shadows: false, shadowMapSize: 0, effects: false, minScale: 0.6, maxScale: 1 },
   medium: { level: 'medium', maxPixelRatio: 1.5, shadows: true, shadowMapSize: 1024, effects: false, minScale: 0.65, maxScale: 1 },
-  high: { level: 'high', maxPixelRatio: 2, shadows: true, shadowMapSize: 2048, effects: true, minScale: 0.7, maxScale: 1 },
+  // Yüksek: kullanıcı seçtiyse dinamik çözünürlük netliği ezmez (en fazla %10 iner)
+  high: { level: 'high', maxPixelRatio: 2, shadows: true, shadowMapSize: 2048, effects: true, minScale: 0.9, maxScale: 1 },
 };
 
 export const QUALITY_LABELS: Record<QualitySetting, string> = {

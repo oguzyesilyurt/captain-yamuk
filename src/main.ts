@@ -14,6 +14,7 @@ Audio.install();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = new Engine(canvas, resolveQuality(Save.settings.quality));
 const ui = new UI(engine);
+if (import.meta.env.DEV) (window as unknown as { __engine?: Engine }).__engine = engine;
 
 // İstatistik: oturum sayısı ve gerçek (duraklatılmamış) oyun süresi.
 Save.incStat('sessions');

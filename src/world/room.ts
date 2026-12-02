@@ -400,8 +400,15 @@ export class Room {
 
   setShadows(on: boolean): void {
     this.shadows = on;
+    const ws = new THREE.Vector3();
     this.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.receiveShadow = on && !o.userData.noReceiveShadow;
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.receiveShadow = on && !o.userData.noReceiveShadow;
+      // Küçük dekor (kalem, kupa, düğme...) gölge geçişinde ayrı çizim maliyeti: gölgesi neredeyse görünmez.
+      const r = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere);
+      m.getWorldScale(ws);
+      if (r && r.radius * Math.max(ws.x, ws.y, ws.z) < 0.2) m.castShadow = false;
     });
     for (const wall of this.walls) this.wallShadows(wall, !wall.cutaway && wall.opacity > 0.985);
   }

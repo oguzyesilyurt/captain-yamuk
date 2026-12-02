@@ -14,6 +14,10 @@ export const CAR = {
   wheelZ: 0.83,
 };
 
+/** Geometri detay katsayısı: 1 = oyuncu arabası; trafik/park arabaları ~0.4 (LOD). */
+let D = 1;
+const sg = (n: number, min = 3) => Math.max(min, Math.round(n * D));
+
 /** Yan profil (x, y) şeklini en boyunca çıkarır; bevel ile yumuşak kenar; z'de içe eğim (tumblehome). */
 function sideExtrude(pts: [number, number][], width: number, bevel: number, pinch: (x: number, y: number) => number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
@@ -27,8 +31,8 @@ function sideExtrude(pts: [number, number][], width: number, bevel: number, pinc
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel * 0.9,
-    bevelSegments: 4,
-    curveSegments: 28,
+    bevelSegments: sg(4, 1),
+    curveSegments: sg(28, 6),
   });
   g.translate(0, 0, -depth / 2);
   const p = g.attributes.position;
@@ -49,8 +53,17 @@ export interface CarGeometries {
   plate: THREE.BufferGeometry;
 }
 
-/** sx/sy: minibüs gibi varyantlar için gövde ölçeği (tekerlekler ölçeklenmez). */
-export function carGeometries(sx = 1, sy = 1): CarGeometries {
+/** sx/sy: minibüs gibi varyantlar için gövde ölçeği (tekerlekler ölçeklenmez). detail: LOD katsayısı. */
+export function carGeometries(sx = 1, sy = 1, detail = 1): CarGeometries {
+  D = detail;
+  try {
+    return buildCar(sx, sy);
+  } finally {
+    D = 1;
+  }
+}
+
+function buildCar(sx: number, sy: number): CarGeometries {
   const pinchBody = (x: number, y: number) => {
     const ex = Math.min(1, Math.abs(x) / (2.05 * sx));
     return (1 - 0.1 * Math.pow(ex, 4)) * (1 - 0.06 * Math.max(0, (y - 0.7 * sy) / (0.3 * sy)));
@@ -93,7 +106,7 @@ export function carGeometries(sx = 1, sy = 1): CarGeometries {
     [-0.2 * sx, cabTop - 0.08],
   ];
   const roof = sideExtrude(roofPts, 1.42, 0.06, () => 1);
-  const pillar = creased(new THREE.CapsuleGeometry(0.06, 0.38 * sy, 3, 8), 1);
+  const pillar = creased(new THREE.CapsuleGeometry(0.06, 0.38 * sy, sg(3, 1), sg(8, 4)), 1);
   const pillars: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     const pg = pillar.clone();
@@ -104,10 +117,10 @@ export function carGeometries(sx = 1, sy = 1): CarGeometries {
 
   // koyu parçalar: ızgara, alt tampon şeridi, çamurluk kemerleri, aynalar
   const trimParts: THREE.BufferGeometry[] = [];
-  const grille = new THREE.CapsuleGeometry(0.11, 0.7, 4, 10);
+  const grille = new THREE.CapsuleGeometry(0.11, 0.7, sg(4, 1), sg(10, 4));
   grille.applyMatrix4(mat(1.98 * sx, 0.5 * sy, 0, Math.PI / 2, 0, 0, 0.6, 1, 1));
   trimParts.push(grille);
-  const skirt = new THREE.CapsuleGeometry(0.07, 3.2 * sx, 3, 8);
+  const skirt = new THREE.CapsuleGeometry(0.07, 3.2 * sx, sg(3, 1), sg(8, 4));
   for (const s of [-1, 1]) {
     const k = skirt.clone();
     k.applyMatrix4(mat(0, 0.33, s * 0.86, 0, 0, Math.PI / 2, 1, 1, 0.8));
@@ -116,13 +129,13 @@ export function carGeometries(sx = 1, sy = 1): CarGeometries {
   skirt.dispose();
   for (const wx of [-CAR.wheelX * sx, CAR.wheelX * sx]) {
     for (const s of [-1, 1]) {
-      const arch = new THREE.TorusGeometry(0.43, 0.065, 6, 20, Math.PI);
+      const arch = new THREE.TorusGeometry(0.43, 0.065, sg(6), sg(20, 6), Math.PI);
       arch.applyMatrix4(mat(wx, 0.34, s * 0.9));
       trimParts.push(arch);
     }
   }
   for (const s of [-1, 1]) {
-    const mirror = new THREE.SphereGeometry(0.11, 12, 8);
+    const mirror = new THREE.SphereGeometry(0.11, sg(12, 5), sg(8, 3));
     mirror.applyMatrix4(mat(0.68 * sx, 1.0 * sy, s * 0.95, 0, 0, 0, 0.9, 0.7, 1.1));
     trimParts.push(mirror);
   }
@@ -133,10 +146,10 @@ export function carGeometries(sx = 1, sy = 1): CarGeometries {
   const headParts: THREE.BufferGeometry[] = [];
   const tailParts: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    const hl = new THREE.SphereGeometry(0.15, 14, 10);
+    const hl = new THREE.SphereGeometry(0.15, sg(14, 6), sg(10, 4));
     hl.applyMatrix4(mat(1.93 * sx, 0.73 * sy, s * 0.6, 0, s * 0.35, -0.25, 0.55, 0.55, 1.35));
     headParts.push(hl);
-    const tl = new THREE.CapsuleGeometry(0.07, 0.3, 4, 10);
+    const tl = new THREE.CapsuleGeometry(0.07, 0.3, sg(4, 1), sg(10, 4));
     tl.applyMatrix4(mat(-2.0 * sx, 0.84 * sy, s * 0.58, Math.PI / 2, s * 0.25, 0, 1, 1, 0.55));
     tailParts.push(tl);
   }
@@ -155,7 +168,16 @@ export function carGeometries(sx = 1, sy = 1): CarGeometries {
 }
 
 /** Lastik (lathe, yuvarlak omuz) + jant (çanak + 5 kol). Eksen: z. */
-export function wheelGeometries(): { tire: THREE.BufferGeometry; rim: THREE.BufferGeometry } {
+export function wheelGeometries(detail = 1): { tire: THREE.BufferGeometry; rim: THREE.BufferGeometry } {
+  D = detail;
+  try {
+    return buildWheel();
+  } finally {
+    D = 1;
+  }
+}
+
+function buildWheel(): { tire: THREE.BufferGeometry; rim: THREE.BufferGeometry } {
   const R = CAR.wheelR;
   const tire = lathe(
     [
@@ -167,7 +189,7 @@ export function wheelGeometries(): { tire: THREE.BufferGeometry; rim: THREE.Buff
       [R * 0.9, 0.125],
       [R * 0.62, 0.12],
     ],
-    28,
+    sg(28, 8),
   );
   tire.rotateX(Math.PI / 2);
   const parts: THREE.BufferGeometry[] = [];
@@ -179,11 +201,12 @@ export function wheelGeometries(): { tire: THREE.BufferGeometry; rim: THREE.Buff
       [R * 0.66, 0.06],
       [R * 0.64, -0.06],
     ],
-    24,
+    sg(24, 8),
   );
   dish.rotateX(Math.PI / 2);
   parts.push(dish);
-  for (let k = 0; k < 5; k++) {
+  // uzak LOD'da jant kolları görünmez: atlanır
+  for (let k = 0; k < (D < 0.6 ? 0 : 5); k++) {
     const sp = new THREE.CapsuleGeometry(0.028, R * 0.42, 3, 6);
     const a = (k / 5) * Math.PI * 2;
     sp.applyMatrix4(mat(Math.cos(a) * R * 0.33, Math.sin(a) * R * 0.33, 0.112, 0, 0, a - Math.PI / 2));
@@ -352,9 +375,9 @@ export class PlayerCar {
  * Trafik araçları için tek geometri: parçalar köşe rengiyle boyanır; gövde beyaz → instanceColor ile renklenir.
  * Cam/lastik koyu kalır (çarpım küçük).
  */
-export function trafficGeometry(sx = 1, sy = 1): THREE.BufferGeometry {
-  const g = carGeometries(sx, sy);
-  const w = wheelGeometries();
+export function trafficGeometry(sx = 1, sy = 1, detail = 0.3): THREE.BufferGeometry {
+  const g = carGeometries(sx, sy, detail);
+  const w = wheelGeometries(detail);
   const paint = (geo: THREE.BufferGeometry, c: [number, number, number]) => {
     const ng = geo.index ? geo.toNonIndexed() : geo;
     if (ng !== geo) geo.dispose();

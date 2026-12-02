@@ -393,6 +393,9 @@ export class TikTakScene extends GameScene {
   }
 
   // ------------------------------------------------------------ çerçeve
+  private lodTimer = 0;
+  private ps: PlayerState = { s: 0, lat: 0, v: 0, x: 0, z: 0, h: 0, onRoad: true };
+
   update(dt: number, t: number): void {
     this.atm.uniforms.uTime.value = t;
     const p = this.phys;
@@ -413,7 +416,9 @@ export class TikTakScene extends GameScene {
     }
 
     // trafik + çarpışma
-    const ps: PlayerState = { s: this.proj.s, lat: this.proj.lat, v: p.v, x: p.x, z: p.z, h: p.h, onRoad: this.onRoad };
+    // karede nesne oluşturmamak için tek oyuncu durumu nesnesi yeniden kullanılır
+    const ps = this.ps;
+    ps.s = this.proj.s; ps.lat = this.proj.lat; ps.v = p.v; ps.x = p.x; ps.z = p.z; ps.h = p.h; ps.onRoad = this.onRoad;
     const hit = this.traffic.update(dt, t, this.state === 'brief' ? null : ps);
     if (hit && this.state === 'run') this.onHit(hit.strength, hit.x, hit.z, hit.v);
 
@@ -421,6 +426,12 @@ export class TikTakScene extends GameScene {
     this.playerSet.x[0] = p.x;
     this.playerSet.z[0] = p.z;
     this.world.update(dt, t, this.sea, [this.traffic, this.playerSet]);
+    // ağaç/ev LOD seçimi: kamera birkaç metre hareket etmeden yeniden hesaplanmaz
+    this.lodTimer -= dt;
+    if (this.lodTimer <= 0) {
+      this.lodTimer = 0.25;
+      this.world.scenery.lod(this.camera.position);
+    }
     this.returnMarker.scale.setScalar(1 + Math.sin(t * 4) * 0.06);
     this.updateCamera(dt);
     if (this.state !== 'end') this.audio.update(p.v, this.controls.throttle, Math.max(p.skid, this.scrapeCd > 0.2 ? 0.6 : 0));
@@ -669,6 +680,7 @@ export class TikTakScene extends GameScene {
     this.sea.applyQuality(q);
     this.sun.castShadow = q.shadows;
     this.car.setShadows(q.shadows);
+    this.world.scenery.setShadows(q.shadows);
     if (q.shadows && this.sun.shadow.mapSize.x !== q.shadowMapSize) {
       this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
       this.sun.shadow.map?.dispose();
