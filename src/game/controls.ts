@@ -1,5 +1,6 @@
 import { h } from '../ui/ui';
 import { Joystick } from './joystick';
+import { PointerTrack } from './pointerTrack';
 
 /**
  * DP kontrolleri:
@@ -19,7 +20,9 @@ export class DPControls {
   private keys = new Set<string>();
   private stick = new Joystick('Konum joystick');
   private rudder = 0;
-  private rudderId: number | null = null;
+  private rudderTrack!: PointerTrack;
+  /** İlk kullanım bildirimi (eğitim ipuçları): 'move' joystick, 'turn' dümen. */
+  onUse: ((which: 'move' | 'turn') => void) | null = null;
   private kb = { x: 0, y: 0, t: 0 };
   private turnEl: HTMLElement;
   private turnKnob: HTMLElement;
@@ -39,6 +42,7 @@ export class DPControls {
 
     this.bindRudder();
     this.bindKeys();
+    this.stick.onUse = () => this.onUse?.('move');
   }
 
   private listen<K extends keyof HTMLElementEventMap>(el: HTMLElement | Window, type: K, fn: (e: HTMLElementEventMap[K]) => void): void {
@@ -58,27 +62,14 @@ export class DPControls {
       this.rudder = -v;
       this.turnKnob.style.transform = `translateX(${dx * half}px)`;
     };
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== this.rudderId) return;
-      this.rudderId = null;
-      this.rudder = 0;
-      this.turnKnob.style.transform = '';
-      el.classList.remove('active');
-    };
-    this.listen(el, 'pointerdown', (e) => {
-      if (this.rudderId !== null) return;
-      e.preventDefault();
-      this.rudderId = e.pointerId;
-      el.setPointerCapture(e.pointerId);
-      el.classList.add('active');
-      setFrom(e);
+    this.rudderTrack = new PointerTrack(el, {
+      start: (e) => { setFrom(e); this.onUse?.('turn'); },
+      move: setFrom,
+      end: () => {
+        this.rudder = 0;
+        this.turnKnob.style.transform = '';
+      },
     });
-    this.listen(el, 'pointermove', (e) => {
-      if (e.pointerId === this.rudderId) setFrom(e);
-    });
-    this.listen(el, 'pointerup', end);
-    this.listen(el, 'pointercancel', end);
-    this.listen(el, 'lostpointercapture', end);
   }
 
   private bindKeys(): void {
@@ -90,6 +81,9 @@ export class DPControls {
     });
     this.listen(window, 'keyup', (e) => this.keys.delete(e.code));
     this.listen(window, 'blur', () => this.reset());
+    const vis = () => { if (document.hidden) this.reset(); };
+    document.addEventListener('visibilitychange', vis);
+    this.cleanup.push(() => document.removeEventListener('visibilitychange', vis));
   }
 
   /** Tuş girişini yumuşatır ve kaynakları birleştirir. */
@@ -117,23 +111,21 @@ export class DPControls {
   }
 
   get touching(): boolean {
-    return this.stick.active || this.rudderId !== null;
+    return this.stick.active || this.rudderTrack.active;
   }
 
   reset(): void {
     this.keys.clear();
     this.kb.x = this.kb.y = this.kb.t = 0;
     this.stick.release();
-    this.rudder = 0;
-    this.rudderId = null;
-    this.turnKnob.style.transform = '';
-    this.turnEl.classList.remove('active');
+    this.rudderTrack.release();
   }
 
   dispose(): void {
     for (const c of this.cleanup) c();
     this.cleanup = [];
     this.stick.dispose();
+    this.rudderTrack.dispose();
     this.el.remove();
   }
 }

@@ -36,7 +36,7 @@ export interface SaveData {
   /** Sayısal istatistikler: oturum sayısı, oyun süresi (sn) vb. */
   stats: Record<string, number>;
   daily: DailyData;
-  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean };
+  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean };
 }
 
 const KEY = 'captain-yamuk:save';
@@ -50,7 +50,7 @@ function defaults(): SaveData {
     achievements: {},
     stats: {},
     daily: freshDaily(),
-    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false },
+    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false },
   };
 }
 
@@ -84,6 +84,7 @@ function sanitize(raw: unknown): SaveData {
     if (typeof raw.meta.createdAt === 'number') d.meta.createdAt = raw.meta.createdAt;
     if (typeof raw.meta.installHintDismissed === 'boolean') d.meta.installHintDismissed = raw.meta.installHintDismissed;
     if (typeof raw.meta.dailyCollapsed === 'boolean') d.meta.dailyCollapsed = raw.meta.dailyCollapsed;
+    if (typeof raw.meta.dpTutorial === 'boolean') d.meta.dpTutorial = raw.meta.dpTutorial;
   }
   if (isObj(raw.daily) && typeof raw.daily.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) {
     d.daily.day = raw.daily.day;

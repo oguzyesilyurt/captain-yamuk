@@ -16,6 +16,7 @@ import '../ui/dp.css';
 import type { UI } from '../ui/ui';
 import { Sea } from '../world/sea';
 import { DPShip } from '../world/ship';
+import { ThrusterFx } from '../world/thrusterFx';
 import { createSky, dayAtmosphere, type Atmosphere } from '../world/sky';
 
 const SHIFT_LENGTH = 240; // sn
@@ -47,6 +48,7 @@ export class DPScene extends GameScene {
   };
   private sea = new Sea(this.atm, true);
   private ship = new DPShip();
+  private thrusters = new ThrusterFx(this.ship.halfLength, this.ship.halfBeam);
   private sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
   private hemi = new THREE.HemisphereLight(0xcfe6ff, 0x28506a, 1.05);
 
@@ -151,6 +153,7 @@ export class DPScene extends GameScene {
     this.sea.setSpecular(0.4);
     this.scene.add(this.sea.mesh);
     this.scene.add(this.ship.group);
+    this.ship.group.add(this.thrusters.group);
     this.syncShip(0, 0);
 
     this.bindCamera();
@@ -169,6 +172,19 @@ export class DPScene extends GameScene {
     this.state = 'run';
     this.controls.enabled = true;
     this.view.notice('Vardiya başladı. Oto DP devrede.', 'ok');
+    // İlk kullanım eğitimi: her kontrol bir kez kullanılınca ipucu kalkar, tercih kaydedilir.
+    if (this.touch && !Save.get().meta.dpTutorial) {
+      const left = new Set<'move' | 'turn'>(['move', 'turn']);
+      this.view.showControlTips();
+      this.controls.onUse = (which) => {
+        if (!left.delete(which)) return;
+        this.view.hideControlTip(which);
+        if (left.size === 0) {
+          this.controls.onUse = null;
+          Save.update((d) => { d.meta.dpTutorial = true; });
+        }
+      };
+    }
   }
 
   private onEventStart(e: ActiveEvent): void {
@@ -359,6 +375,7 @@ export class DPScene extends GameScene {
     }
 
     this.syncShip(dt, t);
+    if (dt > 0) this.updateThrusters(dt);
     this.updateWeather();
     this.updateCamera(dt);
 
@@ -460,6 +477,17 @@ export class DPScene extends GameScene {
       wash: 0.2 + sim.thrustLoad * 0.8,
     });
     this.sea.setMarkers(sim.target.x, sim.target.z, -sim.target.yaw, statusColor(this.status()), ZONE);
+  }
+
+  /** Gemi yerel çerçevesinde itme: ok + köpük geri bildirimi. */
+  private updateThrusters(dt: number): void {
+    const sim = this.sim, T = sim.thrust;
+    const c = Math.cos(sim.yaw), s = Math.sin(sim.yaw);
+    const on = this.state === 'run';
+    const surge = on ? clamp((T.x * c - T.z * s) / 0.16, -1, 1) : 0;
+    const sway = on ? clamp(-(T.x * s + T.z * c) / 0.13, -1, 1) : 0;
+    const yaw = on ? clamp(T.yaw / 0.014, -1, 1) : 0;
+    this.thrusters.update(dt, surge, sway, yaw);
   }
 
   /** Dalga şiddetine bağlı fırtına görünümü: gri gökyüzü, sönük güneş, yüksek dalga. */

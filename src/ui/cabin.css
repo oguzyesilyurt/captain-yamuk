@@ -22,7 +22,7 @@
   animation: cb-pop 0.35s var(--ease-out) both;
   transition: transform 0.12s ease;
 }
-.cb-act:active { transform: translateY(2px) scale(0.98); }
+.cb-act:active, .cb-act.pressed { transform: translateY(2px) scale(0.98); }
 .cb-act b { font-size: 16px; font-weight: 900; white-space: nowrap; }
 .cb-act-ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, 0.45); }
 .cb-emote { position: absolute; right: calc(var(--pad-r) + 4px); bottom: calc(var(--pad-b) + 84px); font-size: 22px; }

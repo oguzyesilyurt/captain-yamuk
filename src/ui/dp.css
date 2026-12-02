@@ -184,7 +184,7 @@
 }
 .dp-mode b { font-size: 17px; font-weight: 900; letter-spacing: 0.8px; }
 .dp-mode small { font-size: 10.5px; font-weight: 800; opacity: 0.8; }
-.dp-mode:active { transform: translateY(2px) scale(0.98); }
+.dp-mode:active, .dp-mode.pressed { transform: translateY(2px) scale(0.98); }
 .dp-mode[data-m='manual'] { background: var(--sunset); color: #3b1b12; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 0 rgba(150, 60, 40, 0.5), 0 10px 20px rgba(60, 20, 10, 0.3); }
 .dp-mode[data-m='bad'] { background: linear-gradient(160deg, #ff8f84, #e2472f); color: #fff; animation: dp-mode-pulse 1s ease-out infinite; }
 .desktop .dp-mode { bottom: var(--pad-b); }
@@ -218,6 +218,25 @@
 .dp-actions { display: flex; gap: 10px; }
 .dp-actions .btn { flex: 1; }
 
+/* İlk kullanım ipuçları: kontrolün yanında, kontrolü gösteren okla */
+.dp-tip {
+  position: absolute; z-index: 2; pointer-events: none !important; max-width: 150px;
+  display: flex; align-items: center; gap: 8px; padding: 7px 11px 7px 8px; border-radius: 14px;
+  background: rgba(255, 250, 240, 0.95); color: #2a1a14; box-shadow: 0 8px 20px rgba(10, 20, 40, 0.35);
+  animation: dp-tip-in 0.4s var(--ease-out) both, dp-tip-bob 1.6s ease-in-out 0.4s infinite;
+}
+.dp-tip.leaving { animation: fade-out 0.25s ease both; }
+.dp-tip b { display: block; font-size: 13px; font-weight: 900; line-height: 1.15; }
+.dp-tip small { display: block; font-size: 10.5px; font-weight: 700; opacity: 0.7; }
+.dp-tip-ico { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; background: var(--sunset); }
+.dp-tip::after { content: ''; position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); }
+.dp-tip.tip-move { left: calc(var(--pad-l) + 6px); bottom: calc(var(--pad-b) + 154px); }
+.dp-tip.tip-move::after { left: 58px; bottom: -5px; }
+.dp-tip.tip-turn { right: calc(var(--pad-r) + 146px); bottom: calc(var(--pad-b) + 92px); }
+.dp-tip.tip-turn::after { right: 18px; bottom: -5px; }
+@keyframes dp-tip-in { from { opacity: 0; transform: scale(0.85); } }
+@keyframes dp-tip-bob { 50% { translate: 0 -3px; } }
+
 /* Kısa yatay ekran (telefon): sıkıştır */
 @media (max-height: 460px) {
   .dp-left { width: 196px; gap: 6px; }
@@ -246,6 +265,7 @@
   .turn-knob { width: 54px; height: 54px; }
   .turn-track { left: 32px; right: 32px; }
   .dp-mode { bottom: calc(var(--pad-b) + 80px); min-height: 48px; min-width: 138px; }
+  .dp-tip.tip-move { bottom: calc(var(--pad-b) + 140px); }
   .dp-mode b { font-size: 15px; }
   .dp-alarms { width: clamp(220px, calc(100% - 470px), 340px); }
   .dp-alarm { padding: 6px 10px 8px; }

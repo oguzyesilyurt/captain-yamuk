@@ -5,6 +5,8 @@ import { Save, type QualitySetting } from '../core/save';
 import type { GameScene } from '../core/scene';
 import { ACHIEVEMENTS, levelInfo } from '../game/career';
 import { DailyChecklist } from './dailyChecklist';
+import { interruptControls } from '../game/pointerTrack';
+import { installFastTap } from './fastTap';
 import { fullscreenSupported, isFullscreen, isIOS, isStandalone, setFullscreen } from '../platform/device';
 
 type Attrs = Record<string, string | boolean | ((e: Event) => void)>;
@@ -90,6 +92,7 @@ export class UI {
 
   constructor(private engine: Engine) {
     this.daily = new DailyChecklist(this.root);
+    installFastTap(this.root);
     engine.onSecond(() => this.daily.refresh());
     const pauseBtn = h('button', { class: 'btn round ghost', 'aria-label': 'Duraklat', title: 'Duraklat (Esc)', onclick: () => this.showPause() });
     pauseBtn.innerHTML =
@@ -161,6 +164,7 @@ export class UI {
   async transition(run: () => Promise<unknown>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    interruptControls();
     this.hideToast();
     this.closeSheet();
     showAnimated(this.veil);
@@ -198,6 +202,7 @@ export class UI {
   /** Oyun modunda duraklatma menüsü; menüde yalnızca motoru durdurur (arka plan). */
   showPause(): void {
     if (this.mode === 'menu' || !this.sheet.hidden) return;
+    interruptControls();
     showAnimated(this.pauseOverlay);
     this.engine.pause('user');
   }
@@ -209,6 +214,7 @@ export class UI {
 
   /** Cam efektli panel açar. Oyun modunda motor duraklar; menüde sahne akmaya devam eder. */
   openSheet(title: string, body: Node[], onBack?: () => void): void {
+    interruptControls();
     this.pauseOverlay.hidden = true;
     if (this.mode === 'game') this.engine.pause('user');
     const back = h('button', { class: 'btn round ghost back', 'aria-label': 'Geri', onclick: () => { this.closeSheet(); onBack?.(); } }, svgBack());

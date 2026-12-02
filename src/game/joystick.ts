@@ -1,16 +1,18 @@
 import '../ui/controls.css';
 import { h } from '../ui/ui';
+import { PointerTrack } from './pointerTrack';
 
 /**
- * Sanal joystick: kendi pointerId'sini yakalar (çoklu dokunmada diğer kontrollerle çakışmaz).
- * value: x sağ, y ileri (yukarı), büyüklük ≤ 1.
+ * Sanal joystick: kendi pointerId'sini izler (çoklu dokunmada diğer kontrollerle çakışmaz).
+ * value: x sağ, y ileri (yukarı), büyüklük ≤ 1. Bırakma kaçırılsa bile kilitlenmez (PointerTrack).
  */
 export class Joystick {
   readonly el: HTMLElement;
   readonly value = { x: 0, y: 0 };
   private knob = h('div', { class: 'joy-knob' });
-  private id: number | null = null;
-  private cleanup: (() => void)[] = [];
+  private track: PointerTrack;
+  /** İlk dokunuşta bir kez çağrılır (eğitim ipucunu kapatmak için). */
+  onUse: (() => void) | null = null;
 
   constructor(label: string, extraClass = '') {
     this.el = h('div', { class: `joy ${extraClass}`.trim(), 'aria-label': label }, h('div', { class: 'joy-ring' }), this.knob);
@@ -25,47 +27,32 @@ export class Joystick {
         dx /= m;
         dy /= m;
       }
-      this.value.x = dx;
-      this.value.y = -dy;
+      // küçük ölü bölge: parmak merkezde dururken sürüklenme olmasın
+      const dead = m < 0.12 ? 0 : 1;
+      this.value.x = dx * dead;
+      this.value.y = -dy * dead;
       this.knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`;
     };
-    const end = (e: PointerEvent) => {
-      if (e.pointerId === this.id) this.release();
-    };
-    const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) => {
-      el.addEventListener(type, fn as EventListener);
-      this.cleanup.push(() => el.removeEventListener(type, fn as EventListener));
-    };
-    on('pointerdown', (e) => {
-      if (this.id !== null) return;
-      e.preventDefault();
-      this.id = e.pointerId;
-      el.setPointerCapture(e.pointerId);
-      el.classList.add('active');
-      setFrom(e);
+    this.track = new PointerTrack(el, {
+      start: (e) => { setFrom(e); this.onUse?.(); },
+      move: setFrom,
+      end: () => {
+        this.value.x = this.value.y = 0;
+        this.knob.style.transform = '';
+      },
     });
-    on('pointermove', (e) => {
-      if (e.pointerId === this.id) setFrom(e);
-    });
-    on('pointerup', end);
-    on('pointercancel', end);
-    on('lostpointercapture', end);
   }
 
   get active(): boolean {
-    return this.id !== null;
+    return this.track.active;
   }
 
   release(): void {
-    this.id = null;
-    this.value.x = this.value.y = 0;
-    this.knob.style.transform = '';
-    this.el.classList.remove('active');
+    this.track.release();
   }
 
   dispose(): void {
-    for (const c of this.cleanup) c();
-    this.cleanup = [];
+    this.track.dispose();
     this.el.remove();
   }
 }

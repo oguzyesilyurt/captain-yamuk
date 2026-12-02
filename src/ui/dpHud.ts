@@ -315,6 +315,27 @@ export class DPHud {
     this.later(() => (f.hidden = true), 700);
   }
 
+  private tips = new Map<'move' | 'turn', HTMLElement>();
+
+  /** İlk vardiya: kontrollerin yanında ne işe yaradıklarını söyleyen ipuçları (dokunmatik). */
+  showControlTips(): void {
+    const mk = (which: 'move' | 'turn', icon: string, title: string, sub: string) => {
+      const el = h('div', { class: `dp-tip tip-${which}`, role: 'note' }, h('span', { class: 'dp-tip-ico', 'aria-hidden': 'true' }, icon), h('span', {}, h('b', {}, title), h('small', {}, sub)));
+      this.tips.set(which, el);
+      this.el.append(el);
+    };
+    mk('move', '✥', 'Sol: gemiyi kaydır', 'İleri, geri, yanlara');
+    mk('turn', '⟲', 'Sağ: burnu çevir', 'İskele ↔ sancak');
+  }
+
+  hideControlTip(which: 'move' | 'turn'): void {
+    const el = this.tips.get(which);
+    if (!el) return;
+    this.tips.delete(which);
+    el.classList.add('leaving');
+    window.setTimeout(() => el.remove(), 300);
+  }
+
   achievement(def: AchievementDef): void {
     this.achEl.replaceChildren(
       h('span', { class: 'ach-ico' }, '🏆'),
