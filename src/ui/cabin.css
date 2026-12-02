@@ -1,0 +1,59 @@
+/* ================================================================ Kabin HUD (CabinScene ile lazy yüklenir) */
+.cb-hud {
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: none !important;
+  --pad-t: calc(10px + var(--sat));
+  --pad-r: calc(12px + var(--sar));
+  --pad-b: calc(12px + var(--sab));
+  --pad-l: calc(12px + var(--sal));
+}
+.cb-hud > .joy, .cb-hud > button { pointer-events: auto; }
+.desktop > .joy { display: none; }
+.cb-hud .joy { left: calc(var(--pad-l) + 6px); bottom: calc(var(--pad-b) + 4px); }
+
+/* Etkileşim düğmesi: büyük, sağ altta, yaklaşınca belirir */
+.cb-act {
+  position: absolute; right: calc(var(--pad-r) + 4px); bottom: calc(var(--pad-b) + 6px);
+  min-width: 168px; min-height: 64px; padding: 8px 18px 8px 10px;
+  display: flex; align-items: center; gap: 10px;
+  border: 0; border-radius: 22px; font: inherit; color: #3a1c14; cursor: pointer; touch-action: manipulation;
+  background: var(--sunset);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 4px 0 rgba(150, 60, 40, 0.5), 0 10px 20px rgba(60, 20, 10, 0.3);
+  animation: cb-pop 0.35s var(--ease-out) both;
+  transition: transform 0.12s ease;
+}
+.cb-act:active { transform: translateY(2px) scale(0.98); }
+.cb-act b { font-size: 16px; font-weight: 900; white-space: nowrap; }
+.cb-act-ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, 0.45); }
+.cb-emote { position: absolute; right: calc(var(--pad-r) + 4px); bottom: calc(var(--pad-b) + 84px); font-size: 22px; }
+.desktop .cb-act { bottom: calc(var(--pad-b) + 40px); }
+.desktop .cb-emote { bottom: calc(var(--pad-b) + 118px); }
+
+/* Kaptanın konuşma balonu */
+.cb-say {
+  position: absolute; top: calc(var(--pad-t) + 4px); left: 50%; transform: translateX(-50%);
+  max-width: min(440px, 60vw); padding: 9px 16px; border-radius: 18px 18px 18px 6px;
+  font-size: 14px; font-weight: 800; text-align: center; color: #2a1a14;
+  background: rgba(255, 250, 240, 0.95); box-shadow: 0 8px 20px rgba(20, 10, 30, 0.3);
+  animation: cb-say-in 0.35s var(--ease-out) both;
+}
+.cb-keys {
+  position: absolute; left: var(--pad-l); bottom: var(--pad-b);
+  font-size: 11.5px; font-weight: 700; opacity: 0.85; max-width: 270px; line-height: 1.4;
+  padding: 7px 11px; border-radius: 12px; background: rgba(20, 16, 40, 0.55);
+}
+
+@media (max-height: 460px) {
+  .cb-hud .joy { width: 124px; height: 124px; }
+  .cb-act { min-height: 56px; min-width: 150px; }
+  .cb-act b { font-size: 14.5px; }
+  .cb-act-ico { width: 38px; height: 38px; font-size: 19px; }
+  .cb-emote { bottom: calc(var(--pad-b) + 72px); }
+  .cb-say { font-size: 12.5px; padding: 7px 13px; }
+}
+@media (min-width: 1200px) and (min-height: 700px) {
+  .cb-hud { zoom: 1.25; }
+}
+
+@keyframes cb-pop { from { opacity: 0; transform: scale(0.8) translateY(10px); } }
+@keyframes cb-say-in { from { opacity: 0; transform: translate(-50%, -10px) scale(0.92); } }

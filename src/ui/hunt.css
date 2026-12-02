@@ -1,0 +1,118 @@
+/* ================================================================ Yamukluk Avı HUD (HuntScene ile lazy yüklenir) */
+.hn-card {
+  position: absolute; left: var(--pad-l); top: var(--pad-t);
+  padding: 8px 14px 9px; border-radius: 16px; min-width: 170px;
+  background: rgba(20, 16, 40, 0.62); box-shadow: 0 6px 18px rgba(10, 6, 24, 0.3);
+  line-height: 1.25;
+}
+.hn-card h2 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: 0.02em; }
+.hn-card p { margin: 3px 0 0; font-size: 12.5px; font-weight: 700; opacity: 0.9; }
+.hn-card p b { color: #ffd08a; }
+.hn-card p b.clean { color: #7fe0a8; }
+
+/* Radar düğmesi: çevresindeki halka bekleme süresini gösterir */
+.hn-radar {
+  position: absolute; right: calc(var(--pad-r) + 4px); top: calc(var(--pad-t) + 2px);
+  width: 74px; height: 74px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  pointer-events: auto; touch-action: manipulation; font: inherit; color: #062a22;
+  background: conic-gradient(#7fe0a8 calc(var(--p, 1) * 360deg), rgba(255, 255, 255, 0.18) 0);
+  box-shadow: 0 6px 16px rgba(10, 6, 24, 0.35);
+  display: grid; place-items: center;
+}
+.hn-radar > span {
+  width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; align-content: center;
+  background: radial-gradient(circle at 50% 40%, #b8ffd8, #47c48a); font-size: 22px; line-height: 1;
+}
+.hn-radar small { display: block; font-size: 10px; font-weight: 900; margin-top: 2px; }
+.hn-radar:disabled { cursor: default; color: #e8e4f4; }
+.hn-radar:disabled > span { background: radial-gradient(circle at 50% 40%, #5a5478, #34304c); }
+.hn-radar.active > span { animation: hn-pulse 0.7s ease-in-out infinite alternate; }
+.desktop .hn-radar small::after { content: ' (Q)'; }
+
+/* Tarama süpürmesi */
+.hn-sweep {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  animation: hn-fade 6s linear both;
+}
+.hn-sweep::before {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  background: conic-gradient(from 0deg, rgba(127, 224, 168, 0.32), rgba(127, 224, 168, 0) 40deg, rgba(127, 224, 168, 0) 360deg);
+  animation: hn-spin 1.4s linear infinite;
+}
+.hn-sweep::after {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(127, 224, 168, 0.05) 0 2px, transparent 2px 5px);
+}
+
+/* Derece etiketleri */
+.hn-tag {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  padding: 4px 9px 4px 8px; border-radius: 12px; font-size: 12.5px; font-weight: 900;
+  color: #062a22; background: #7fe0a8; box-shadow: 0 4px 12px rgba(6, 42, 34, 0.35);
+  animation: hn-tag-in 0.35s var(--ease-out) both;
+}
+.hn-tag b { color: #b5321c; margin-left: 4px; }
+.hn-tag.ok { background: #e8e4f4; color: #3a3550; }
+.hn-tag.ok b { color: #2f7a55; }
+
+/* Oda geçişi perdesi */
+.hn-fade { position: absolute; inset: 0; background: #1a1430; opacity: 0; pointer-events: none; transition: opacity 0.22s ease; }
+.hn-fade.on { opacity: 1; }
+
+/* ---------------------------------------------------------------- hizalama mini oyunu */
+.al-wrap {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center end;
+  padding: var(--sat, 0) calc(16px + var(--sar, 0px)) var(--sab, 0) var(--sal, 0);
+  pointer-events: none;
+}
+.al-card {
+  pointer-events: auto; width: min(390px, 52vw); padding: 10px 14px 12px; border-radius: 22px;
+  display: grid; gap: 8px; animation: cb-pop 0.3s var(--ease-out) both;
+  background: rgba(24, 18, 48, 0.86); box-shadow: 0 12px 30px rgba(10, 6, 24, 0.45);
+}
+.al-wrap.leaving .al-card { animation: al-out 0.25s ease both; }
+.al-head { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 15px; }
+.al-head > span { flex: 1; }
+.al-deg { font-size: 18px; color: #ffd08a; min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+.al-deg.ok { color: #7fe0a8; }
+.al-x { width: 36px; height: 36px; font-size: 15px; }
+.al-cv { width: 100%; height: auto; aspect-ratio: 9 / 5; border-radius: 14px; background: rgba(10, 8, 26, 0.45); touch-action: none; cursor: ew-resize; }
+
+.al-level {
+  position: relative; height: 26px; border-radius: 13px; margin: 0 auto; width: 240px; max-width: 100%;
+  background: linear-gradient(#e8f7a8, #b9d860); box-shadow: inset 0 2px 5px rgba(40, 60, 10, 0.45);
+}
+.al-mark { position: absolute; left: 50%; top: 3px; bottom: 3px; width: 26px; margin-left: -13px; border: 2px solid rgba(40, 60, 10, 0.55); border-radius: 9px; }
+.al-bubble {
+  position: absolute; left: 50%; top: 4px; width: 20px; height: 18px; margin-left: -10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #f4ffd8 60%, #d8ef88); box-shadow: 0 1px 3px rgba(40, 60, 10, 0.4);
+}
+.al-bubble.ok { box-shadow: 0 0 0 3px rgba(127, 224, 168, 0.8); }
+
+.al-row { display: flex; align-items: center; gap: 10px; }
+.al-btn { width: 54px; height: 54px; font-size: 20px; touch-action: none; }
+.al-hold { flex: 1; position: relative; height: 24px; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.14); display: grid; place-items: center; }
+.al-hold span { position: relative; font-size: 12px; font-weight: 900; }
+.al-hold-fill { position: absolute; inset: 0; background: #7fe0a8; transform-origin: left; transform: scaleX(0); }
+.al-tip { margin: 0; font-size: 11.5px; font-weight: 700; opacity: 0.8; text-align: center; }
+
+@media (max-height: 460px) {
+  .hn-radar { width: 62px; height: 62px; }
+  .hn-radar > span { width: 52px; height: 52px; font-size: 18px; }
+  .hn-card { padding: 6px 11px 7px; min-width: 150px; }
+  .hn-card h2 { font-size: 13.5px; }
+  .hn-card p { font-size: 11.5px; }
+  .al-card { gap: 5px; padding: 8px 12px 10px; width: min(330px, 46vw); }
+  .al-cv { aspect-ratio: 9 / 4; }
+  .al-btn { width: 46px; height: 46px; }
+  .al-tip { display: none; }
+}
+
+@keyframes hn-spin { to { transform: rotate(360deg); } }
+@keyframes hn-fade { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hn-pulse { to { transform: scale(1.08); } }
+@keyframes hn-tag-in { from { opacity: 0; } }
+@keyframes al-out { to { opacity: 0; transform: scale(0.92); } }
+
+.aligning .cb-emote, .aligning .hn-radar, .aligning .cb-keys { display: none; }

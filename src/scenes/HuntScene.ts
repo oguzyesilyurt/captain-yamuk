@@ -1,0 +1,409 @@
+import * as THREE from 'three';
+import { Save } from '../core/save';
+import type { SceneContext } from '../core/scene';
+import { ACHIEVEMENTS, unlockAchievement } from '../game/career';
+import { AlignGame, type AlignResult } from '../ui/alignGame';
+import '../ui/hunt.css';
+import { h, type UI } from '../ui/ui';
+import { ROOM_TITLES, buildArea, type HuntArea, type HuntItem, type ItemKind, type RoomId } from '../world/hunt';
+import { glowTexture } from '../world/textures';
+import { RoomScene, type Interactable } from './RoomScene';
+
+const RADAR_ACTIVE = 6;
+const RADAR_COOLDOWN = 18;
+const RECROOK_CHANCE = 0.6;
+const BASE_XP: Record<ItemKind, number> = { tablecloth: 20, painting: 15, tv: 15, rug: 15, chair: 12, books: 12, glasses: 12, photo: 10 };
+
+const FIX_LINES = ['Dümdüz. Su terazisi alkışlıyor.', 'İşte kaptan dokunuşu!', 'Milimetrik. Aile grubu gururlu.', 'Bir yamuk daha tarihe karıştı.'];
+const RECROOK_LINES: Record<ItemKind, string> = {
+  painting: 'Bu tablo bana inat yapıyor!',
+  tablecloth: 'Masa örtüsünü kim yine yamulttu?!',
+  chair: 'Sandalyeyi kim çekti? Kimse mi? Tabii…',
+  tv: 'Televizyon bile yalpaya uydu!',
+  books: 'Kitaplar yine domino oynuyor.',
+  photo: 'Aile fotoğrafı bile bana küsmüş.',
+  rug: 'Halı kendi kendine mi yürüyor bu gemide?',
+  glasses: 'Çay bardakları yine sıradan çıktı!',
+};
+const CLEAN_LINES = ['Tertemiz. Bu oda kusursuz… şimdilik.', 'Radar sessiz. Şüpheli derecede düz.', 'Burada yamuk yok. İnanması zor.'];
+
+interface ItemState {
+  /** Hedef açı (derece) */
+  deg: number;
+  /** Görünen açı ve hızı (yay) */
+  shown: number;
+  vel: number;
+  crooked: boolean;
+  /** Tekrar yamulma geri sayımı (sn); <0 ise yok */
+  timer: number;
+}
+
+/**
+ * Yamukluk Avı: koridor + kabin + köprüüstü + yemek salonu + dinlenme alanı.
+ * Yamuk nesneyi bul → hizalama mini oyunu → XP. Radar yamukları derece etiketiyle gösterir.
+ * Düzeltilenlerin bir kısmı bir süre sonra kendiliğinden yeniden yamulur.
+ */
+export class HuntScene extends RoomScene {
+  readonly id = 'hunt';
+  private area!: HuntArea;
+  private state = new Map<string, ItemState>();
+  private trophies: { xp: number }[];
+  private switching = false;
+  private align: { game: AlignGame; item: HuntItem } | null = null;
+  private pendingAlign = -1;
+  private pendingItem: HuntItem | null = null;
+  private reacts = 0;
+  private fixesThisRun = 0;
+  private visited = new Set<RoomId>();
+
+  // radar
+  private radarT = -1; // etkin süre sayacı
+  private radarCd = 0;
+  private radarBtn: HTMLButtonElement;
+  private radarLbl = h('small', {}, 'RADAR');
+  private sweep: HTMLElement | null = null;
+  private tags = new Map<string, HTMLElement>();
+  private glows: { item: HuntItem; sprite: THREE.Sprite }[] = [];
+  private glowTex = glowTexture();
+  private ring: THREE.Mesh;
+
+  // HUD
+  private cardTitle = h('h2', {});
+  private cardRoom = h('p', {});
+  private cardTotal = h('p', {});
+  private fadeEl = h('div', { class: 'hn-fade' });
+  private hudKey = '';
+
+  constructor(ui: UI) {
+    super(ui, 'WASD / Oklar: yürü · Shift: koş · E: düzelt / kapı · Q: radar · R: tepki · Sürükle: kamera');
+    const got = Save.get().achievements;
+    this.trophies = ACHIEVEMENTS.filter((a) => got[a.id]).map((a) => ({ xp: a.xp }));
+    this.radarBtn = h('button', { class: 'hn-radar', 'aria-label': 'Yamukluk Radarı', onclick: () => this.radar() }, h('span', {}, '📡', this.radarLbl));
+    this.hudEl.append(h('div', { class: 'hn-card' }, this.cardTitle, this.cardRoom, this.cardTotal), this.radarBtn, this.fadeEl);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fe0a8, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), ringMat);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+  }
+
+  override async init(ctx: SceneContext): Promise<void> {
+    await super.init(ctx);
+    this.scene.add(this.ring);
+    this.enter('corridor', null);
+    Save.incStat('huntRuns');
+    this.say('Gemide bir yerlerde yamukluk kokusu var. Radarı aç!', 3200);
+    if (import.meta.env.DEV) (window as unknown as { __hunt?: unknown }).__hunt = { scene: this, captain: this.captain };
+  }
+
+  // ---------------------------------------------------------------- odalar
+  private enter(id: RoomId, from: RoomId | null): void {
+    this.stopRadarVisuals();
+    this.area = buildArea(id, this.trophies, ACHIEVEMENTS.length);
+    for (const it of this.area.items) {
+      let st = this.state.get(it.key);
+      if (!st) {
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        const deg = sign * it.maxDeg * (0.45 + Math.random() * 0.55);
+        st = { deg, shown: deg, vel: 0, crooked: true, timer: -1 };
+        this.state.set(it.key, st);
+      }
+      st.shown = st.deg;
+      st.vel = 0;
+      it.set((st.shown * Math.PI) / 180);
+    }
+    this.setRoom(this.area.room, this.area.spawn(from));
+    this.visited.add(id);
+    this.hudKey = '';
+  }
+
+  private goTo(to: RoomId): void {
+    if (this.switching) return;
+    this.switching = true;
+    const from = this.area.id;
+    this.fadeEl.classList.add('on');
+    window.setTimeout(() => {
+      if (!this.switching) return; // sahne kapandı
+      this.enter(to, from);
+      this.fadeEl.classList.remove('on');
+      this.switching = false;
+      if (!this.visited.has(to) || this.count(to) > 0) this.say(`${ROOM_TITLES[to]}. ${this.count(to) ? 'Burada bir şeyler yamuk…' : 'Tertemiz görünüyor.'}`, 2000);
+    }, 240);
+  }
+
+  private count(id: RoomId = this.area.id): number {
+    let n = 0;
+    for (const [k, st] of this.state) if (k.startsWith(id + '/') && st.crooked) n++;
+    return n;
+  }
+
+  protected interactables(): Interactable[] {
+    if (this.switching) return [];
+    const list: Interactable[] = this.area.doors.map((d) => ({
+      id: 'door:' + d.to,
+      x: d.x,
+      z: d.z,
+      r: 0.75,
+      look: { x: d.x, z: d.z },
+      label: d.label,
+      icon: '🚪',
+      run: () => this.goTo(d.to),
+    }));
+    for (const it of this.area.items) {
+      const st = this.state.get(it.key)!;
+      if (!st.crooked) continue;
+      const c = it.center.getWorldPosition(TMP);
+      list.push({ id: it.key, x: it.x, z: it.z, r: it.r, look: { x: c.x, z: c.z }, label: `Düzelt: ${it.name}`, icon: '📐', run: () => this.startFix(it) });
+    }
+    return list;
+  }
+
+  protected override canMove(): boolean {
+    return !this.align && this.pendingAlign < 0 && !this.switching;
+  }
+
+  protected override onKey(code: string): boolean {
+    if (code === 'KeyQ') {
+      this.radar();
+      return true;
+    }
+    return false;
+  }
+
+  protected override emoteLine(): string {
+    const n = this.count();
+    return n ? `Bu odada ${n} yamuk var, hissediyorum!` : 'Her şey düz ama ben yine de sinirliyim.';
+  }
+
+  // ---------------------------------------------------------------- hizalama
+  private startFix(it: HuntItem): void {
+    this.captain.play('interact');
+    this.pendingAlign = 0.4;
+    this.pendingItem = it;
+    this.zoom = Math.min(this.zoom, 0.8);
+  }
+
+  private openAlign(it: HuntItem): void {
+    const st = this.state.get(it.key)!;
+    const game = new AlignGame(
+      it.kind,
+      it.name,
+      st.deg,
+      (deg) => {
+        st.shown = deg;
+        st.vel = 0;
+        it.set((deg * Math.PI) / 180);
+      },
+      (r) => this.endAlign(it, r),
+    );
+    this.align = { game, item: it };
+    this.hudEl.classList.add('aligning');
+    this.hudEl.append(game.el);
+  }
+
+  private endAlign(it: HuntItem, r: AlignResult | null): void {
+    this.align = null;
+    this.hudEl.classList.remove('aligning');
+    const st = this.state.get(it.key)!;
+    if (!r) {
+      // vazgeçti: bıraktığı yerde kalır (ama düz sayılmaz)
+      st.deg = Math.sign(st.shown || 1) * Math.max(3, Math.abs(st.shown));
+      this.say('Sonra hallederim… belki.', 1600);
+      return;
+    }
+    st.deg = 0;
+    st.vel = 0;
+    st.crooked = false;
+    st.timer = Math.random() < RECROOK_CHANCE ? 30 + Math.random() * 40 : -1;
+    const bonus = Math.max(0, Math.min(8, Math.round(10 - r.time)));
+    const xp = BASE_XP[it.kind] + bonus;
+    Save.addXp(xp);
+    Save.incStat('huntFixes');
+    Save.incStat('huntXp', xp);
+    this.fixesThisRun++;
+    this.captain.play('cheer');
+    const line = FIX_LINES[Math.floor(Math.random() * FIX_LINES.length)];
+    this.say(`${line} +${xp} XP${bonus ? ' (hız bonusu!)' : ''}`, 2400);
+    if (it.kind === 'tablecloth') {
+      const def = unlockAchievement('tablecloth');
+      if (def) this.ui.toast(`🏆 Başarı: ${def.title} (+${def.xp} XP)`, undefined, true, 3800);
+    }
+    if (this.count() === 0) window.setTimeout(() => this.say(`${ROOM_TITLES[this.area.id]} kusursuz! Şimdilik…`, 2400), 2500);
+    this.hudKey = '';
+  }
+
+  // ---------------------------------------------------------------- radar
+  private radar(): void {
+    if (this.radarCd > 0 || this.align || this.switching || this.captain.busy) return;
+    this.radarCd = RADAR_COOLDOWN;
+    this.radarT = 0;
+    Save.incStat('huntScans');
+    this.captain.play('scan');
+    this.vel.set(0, 0);
+    this.ring.visible = true;
+    this.sweep?.remove();
+    this.sweep = h('div', { class: 'hn-sweep' });
+    this.hudEl.prepend(this.sweep);
+    this.radarBtn.classList.add('active');
+  }
+
+  private showMarks(): void {
+    const crooked = this.area.items.filter((it) => this.state.get(it.key)!.crooked);
+    if (!crooked.length) {
+      this.say(CLEAN_LINES[Math.floor(Math.random() * CLEAN_LINES.length)], 2400);
+      return;
+    }
+    this.say(`Radar ${crooked.length} yamukluk buldu!`, 2000);
+    for (const it of crooked) {
+      const sm = new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6a4a, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true });
+      const sprite = new THREE.Sprite(sm);
+      sprite.renderOrder = 10;
+      this.scene.add(sprite);
+      this.glows.push({ item: it, sprite });
+      const tag = h('div', { class: 'hn-tag' }, it.name, h('b', {}));
+      this.hudEl.append(tag);
+      this.tags.set(it.key, tag);
+    }
+  }
+
+  private stopRadarVisuals(): void {
+    for (const g of this.glows) {
+      this.scene.remove(g.sprite);
+      g.sprite.material.dispose();
+    }
+    this.glows = [];
+    for (const t of this.tags.values()) t.remove();
+    this.tags.clear();
+    this.sweep?.remove();
+    this.sweep = null;
+    this.ring.visible = false;
+    this.radarT = -1;
+    this.radarBtn.classList.remove('active');
+  }
+
+  private updateRadar(dt: number, t: number): void {
+    if (this.radarCd > 0) this.radarCd = Math.max(0, this.radarCd - dt);
+    const p = 1 - this.radarCd / RADAR_COOLDOWN;
+    this.radarBtn.style.setProperty('--p', p.toFixed(3));
+    this.radarBtn.disabled = this.radarCd > 0;
+    this.radarLbl.textContent = this.radarCd > 0 ? `${Math.ceil(this.radarCd)} sn` : 'RADAR';
+    if (this.radarT < 0) return;
+    const prev = this.radarT;
+    this.radarT += dt;
+    if (prev < 0.55 && this.radarT >= 0.55) this.showMarks();
+    // yayılan halka
+    const k = Math.min(1, this.radarT / 1.3);
+    const maxR = Math.hypot(this.room.w, this.room.d) + 0.5;
+    this.ring.visible = k < 1;
+    this.ring.position.set(this.pos.x, 0.03, this.pos.y);
+    this.ring.scale.setScalar(0.2 + k * maxR);
+    (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k);
+    // işaretler
+    const W = this.hudEl.clientWidth;
+    const H = this.hudEl.clientHeight;
+    const fadeOut = Math.min(1, (RADAR_ACTIVE - this.radarT) / 0.6);
+    for (const g of this.glows) {
+      const st = this.state.get(g.item.key)!;
+      const c = g.item.center.getWorldPosition(TMP);
+      g.sprite.position.copy(c);
+      const pulse = 0.85 + Math.sin(t * 6) * 0.15;
+      g.sprite.scale.setScalar((st.crooked ? 0.9 : 0.6) * pulse);
+      g.sprite.material.color.set(st.crooked ? 0xff6a4a : 0x7fe0a8);
+      g.sprite.material.opacity = Math.max(0, fadeOut);
+      const tag = this.tags.get(g.item.key);
+      if (!tag) continue;
+      c.y += 0.32;
+      c.project(this.camera);
+      const vis = c.z < 1 && fadeOut > 0;
+      tag.hidden = !vis;
+      if (vis) tag.style.transform = `translate(${((c.x + 1) / 2) * W}px, ${((1 - c.y) / 2) * H}px) translate(-50%, -100%)`;
+      tag.style.opacity = String(Math.max(0, fadeOut));
+      tag.classList.toggle('ok', !st.crooked);
+      (tag.lastChild as HTMLElement).textContent = st.crooked ? `${Math.abs(st.shown).toFixed(0)}°` : '0° ✓';
+    }
+    if (this.radarT >= RADAR_ACTIVE) this.stopRadarVisuals();
+  }
+
+  // ---------------------------------------------------------------- çerçeve
+  protected override tick(dt: number, t: number): void {
+    if (this.pendingAlign >= 0) {
+      this.pendingAlign -= dt;
+      if (this.pendingAlign < 0 && this.pendingItem) {
+        this.openAlign(this.pendingItem);
+        this.pendingItem = null;
+      }
+    }
+    this.align?.game.update(dt);
+    if (!this.align && this.zoom < 1) this.zoom = Math.min(1, this.zoom + dt * 0.25);
+
+    // tekrar yamulma sayaçları (tüm gemi)
+    for (const [key, st] of this.state) {
+      if (st.timer < 0 || st.crooked) continue;
+      st.timer -= dt;
+      if (st.timer > 0) continue;
+      const here = this.area.items.find((i) => i.key === key);
+      // mini oyun açıkken o nesne bozulmaz; erteler
+      if (here && (this.align || this.switching)) {
+        st.timer = 4;
+        continue;
+      }
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      const max = here?.maxDeg ?? 20;
+      st.deg = sign * max * (0.5 + Math.random() * 0.5);
+      st.crooked = true;
+      st.timer = -1;
+      if (!here) {
+        st.shown = st.deg;
+        continue;
+      }
+      st.vel = sign * 140;
+      this.reacts++;
+      if (!this.captain.busy) {
+        this.lookAt(here.center.getWorldPosition(TMP).x, TMP.z);
+        this.captain.play(this.reacts % 2 ? 'surprised' : 'angry');
+      }
+      this.say(RECROOK_LINES[here.kind], 2600);
+      this.hudKey = '';
+    }
+
+    // yaylar (mini oyundaki nesne hariç)
+    for (const it of this.area.items) {
+      if (this.align?.item === it) continue;
+      const st = this.state.get(it.key)!;
+      const acc = -40 * (st.shown - st.deg) - 5 * st.vel;
+      st.vel += acc * dt;
+      st.shown += st.vel * dt;
+      it.set((st.shown * Math.PI) / 180);
+    }
+
+    this.updateRadar(dt, t);
+    this.updateCard();
+  }
+
+  private updateCard(): void {
+    const n = this.count();
+    const total = Save.get().stats.huntFixes ?? 0;
+    const key = `${this.area.id}|${n}|${total}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
+    this.cardTitle.textContent = this.area.title;
+    this.cardRoom.replaceChildren('Bu odada: ', h('b', { class: n ? '' : 'clean' }, n ? `${n} yamuk` : 'kusursuz ✓'));
+    this.cardTotal.replaceChildren('Düzeltilen: ', h('b', {}, String(total)), this.fixesThisRun ? ` (bu tur ${this.fixesThisRun})` : '');
+  }
+
+  override onPause(): void {
+    super.onPause();
+  }
+
+  override dispose(): void {
+    this.switching = false;
+    this.align?.game.dispose();
+    this.align = null;
+    this.stopRadarVisuals();
+    this.glowTex.dispose();
+    this.ring.geometry.dispose();
+    (this.ring.material as THREE.Material).dispose();
+    super.dispose();
+  }
+}
+
+const TMP = new THREE.Vector3();
