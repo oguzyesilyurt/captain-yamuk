@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
-        const hit = (await cache.match(req, { ignoreSearch: true })) || (await cache.match(scopeUrl('./')));
+        const hit = (await cache.match(req, { ignoreSearch: true, ignoreVary: true })) || (await cache.match(scopeUrl('./')));
         if (hit) return hit;
         return fetch(req);
       }),
@@ -48,7 +48,9 @@ self.addEventListener('fetch', (event) => {
   // Diğer istekler: cache-first, bulunamazsa ağdan alıp önbelleğe ekle.
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const hit = await cache.match(req, { ignoreSearch: true });
+      // Statik aynı-origin varlıklar: preview/hosting Vary: Origin ekleyebilir.
+      // Precache isteği ile modül isteğinin Origin başlıkları farklı olsa da dosya aynıdır.
+      const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
       if (hit) return hit;
       const res = await fetch(req);
       if (res.ok && res.type === 'basic') cache.put(req, res.clone());

@@ -22,6 +22,9 @@ export abstract class GameScene {
 
   abstract update(dt: number, elapsed: number): void;
 
+  /** Ana sahneden sonra aynı renderer ile çizilen isteğe bağlı 3B ön plan. */
+  renderOverlay(_renderer: THREE.WebGLRenderer): void {}
+
   resize(width: number, height: number): void {
     const cam = this.camera;
     if (cam instanceof THREE.PerspectiveCamera) {

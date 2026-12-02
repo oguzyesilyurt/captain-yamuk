@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { Save } from '../core/save';
+import { Audio } from '../game/audio';
 import type { SceneContext } from '../core/scene';
 import { ACHIEVEMENTS, unlockAchievement } from '../game/career';
 import { AlignGame, type AlignResult } from '../ui/alignGame';
 import '../ui/hunt.css';
 import { h, type UI } from '../ui/ui';
 import { ROOM_TITLES, buildArea, type HuntArea, type HuntItem, type ItemKind, type RoomId } from '../world/hunt';
+import { Cabin } from '../world/cabin';
 import { glowTexture } from '../world/textures';
 import { RoomScene, type Interactable } from './RoomScene';
+import { CrewPatrol } from '../world/crew';
+import { openLog, openDrinks, openEquipment, rewardDaily } from '../ui/shiftActivities';
 
 const RADAR_ACTIVE = 6;
 const RADAR_COOLDOWN = 18;
@@ -38,13 +42,21 @@ interface ItemState {
   timer: number;
 }
 
+export interface InteriorProgress {
+  sceneId: 'cabin' | 'hunt';
+  items: [string, ItemState][];
+  visited: RoomId[];
+}
+
 /**
- * Yamukluk Avı: koridor + kabin + köprüüstü + yemek salonu + dinlenme alanı.
+ * Ortak gemi içi: kabin, koridor, merdiven, köprüüstü, yemek, dinlenme ve güverte.
  * Yamuk nesneyi bul → hizalama mini oyunu → XP. Radar yamukları derece etiketiyle gösterir.
  * Düzeltilenlerin bir kısmı bir süre sonra kendiliğinden yeniden yamulur.
  */
 export class HuntScene extends RoomScene {
-  readonly id = 'hunt';
+  readonly id: 'hunt' | 'cabin';
+  private transit: { to: RoomId; left: number } | null = null;
+  private routes = h('p', { class: 'hn-routes' });
   private area!: HuntArea;
   private state = new Map<string, ItemState>();
   private trophies: { xp: number }[];
@@ -55,6 +67,8 @@ export class HuntScene extends RoomScene {
   private reacts = 0;
   private fixesThisRun = 0;
   private visited = new Set<RoomId>();
+  private restored = false;
+  private crew: CrewPatrol | null = null;
 
   // radar
   private radarT = -1; // etkin süre sayacı
@@ -74,12 +88,13 @@ export class HuntScene extends RoomScene {
   private fadeEl = h('div', { class: 'hn-fade' });
   private hudKey = '';
 
-  constructor(ui: UI) {
+  constructor(ui: UI, private start: RoomId = 'cabin', sceneId: 'hunt' | 'cabin' = 'hunt') {
     super(ui, 'WASD / Oklar: yürü · Shift: koş · E: düzelt / kapı · Q: radar · R: tepki · Sürükle: kamera');
+    this.id = sceneId;
     const got = Save.get().achievements;
     this.trophies = ACHIEVEMENTS.filter((a) => got[a.id]).map((a) => ({ xp: a.xp }));
     this.radarBtn = h('button', { class: 'hn-radar', 'aria-label': 'Yamukluk Radarı', onclick: () => this.radar() }, h('span', {}, '📡', this.radarLbl));
-    this.hudEl.append(h('div', { class: 'hn-card' }, this.cardTitle, this.cardRoom, this.cardTotal), this.radarBtn, this.fadeEl);
+    this.hudEl.append(h('div', { class: 'hn-card' }, this.cardTitle, this.cardRoom, this.cardTotal, this.routes), this.radarBtn, this.fadeEl);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fe0a8, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), ringMat);
     this.ring.rotation.x = -Math.PI / 2;
@@ -89,16 +104,22 @@ export class HuntScene extends RoomScene {
   override async init(ctx: SceneContext): Promise<void> {
     await super.init(ctx);
     this.scene.add(this.ring);
-    this.enter('corridor', null);
-    Save.incStat('huntRuns');
+    this.enter(this.start, null);
+    if (!this.restored) Save.incStat(this.id === 'cabin' ? 'cabinVisits' : 'huntRuns');
     this.say('Gemide bir yerlerde yamukluk kokusu var. Radarı aç!', 3200);
-    if (import.meta.env.DEV) (window as unknown as { __hunt?: unknown }).__hunt = { scene: this, captain: this.captain };
+    if (import.meta.env.DEV) {
+      const hooks = window as unknown as Record<string, unknown>;
+      hooks.__hunt = { scene: this, captain: this.captain };
+      if (this.id === 'cabin') hooks.__cabin = { scene: this, captain: this.captain, cabin: this.room };
+    }
   }
 
   // ---------------------------------------------------------------- odalar
   private enter(id: RoomId, from: RoomId | null): void {
     this.stopRadarVisuals();
+    this.crew?.dispose();
     this.area = buildArea(id, this.trophies, ACHIEVEMENTS.length);
+    this.crew = new CrewPatrol(this.area.room,id);
     for (const it of this.area.items) {
       let st = this.state.get(it.key);
       if (!st) {
@@ -112,6 +133,7 @@ export class HuntScene extends RoomScene {
       it.set((st.shown * Math.PI) / 180);
     }
     this.setRoom(this.area.room, this.area.spawn(from));
+    if (id === 'bridge' && from === null) this.pos.set(.9, -.95);
     this.visited.add(id);
     this.hudKey = '';
   }
@@ -119,15 +141,11 @@ export class HuntScene extends RoomScene {
   private goTo(to: RoomId): void {
     if (this.switching) return;
     this.switching = true;
-    const from = this.area.id;
-    this.fadeEl.classList.add('on');
-    window.setTimeout(() => {
-      if (!this.switching) return; // sahne kapandı
-      this.enter(to, from);
-      this.fadeEl.classList.remove('on');
-      this.switching = false;
-      if (!this.visited.has(to) || this.count(to) > 0) this.say(`${ROOM_TITLES[to]}. ${this.count(to) ? 'Burada bir şeyler yamuk…' : 'Tertemiz görünüyor.'}`, 2000);
-    }, 240);
+    const door = this.area.doors.find((d) => d.to === to);
+    if (!door) { this.switching = false; return; }
+    this.room.openDoor(door.x, door.z);
+    this.captain.play('interact');
+    this.transit = { to, left: 0.85 };
   }
 
   private count(id: RoomId = this.area.id): number {
@@ -148,6 +166,26 @@ export class HuntScene extends RoomScene {
       icon: '🚪',
       run: () => this.goTo(d.to),
     }));
+    if (this.area.room instanceof Cabin) {
+      const spots = this.area.room.spots;
+      list.push({ id: 'shelf', ...spots.shelf, label: 'Kupalara bak', icon: '🏆', run: () => this.ui.openAchievements() });
+      list.push({ id: 'computer', ...spots.computer, label: 'Vardiya bilgisayarı', icon: '🖥️', run: () => this.say('DP operasyonu köprüüstündeki konsoldan başlatılır. Koridordan merdiven holüne geç.', 4500) });
+    }
+    if (this.area.id === 'bridge') list.push({
+      id: 'dp-console', x: .85, z: -1.4, r: .95,
+      look: { x: .45, z: -2 }, label: 'DP Operasyonu', icon: '🕹️',
+      run: () => this.ui.nav?.shift(),
+    });
+    if (this.area.id === 'bridge') list.push({ id: 'daily-log', x: 2.2, z: 1.55, r: .9, look: {x:2.1,z:.9}, label: 'Seyir defterini doldur', icon: '📖', run: () => openLog(this.ui) });
+    if (this.area.id === 'mess') list.push({ id: 'daily-drink', x: -.9, z: -1.7, r: .85, look: {x:-.9,z:-2.7}, label: 'Çay / kahve al', icon: '☕', run: () => openDrinks(this.ui) });
+    if (this.area.id === 'deck') list.push({ id: 'daily-equipment', x: 2.7, z: .8, r: .9, look: {x:3.6,z:.8}, label: 'Ekipmanı kontrol et', icon: '🛟', run: () => openEquipment(this.ui) });
+    for (const p of this.crew?.people ?? []) {
+      const {x,z} = p.model.group.position;
+      list.push({id:'crew:'+p.name,x,z,r:.95,look:{x,z},label:`Konuş: ${p.name}`,icon:'💬',run:()=>{
+        this.say(this.crew!.talk(p.name),4200);
+        Save.incStat('crewChats');
+      }});
+    }
     for (const it of this.area.items) {
       const st = this.state.get(it.key)!;
       if (!st.crooked) continue;
@@ -217,7 +255,10 @@ export class HuntScene extends RoomScene {
     const bonus = Math.max(0, Math.min(8, Math.round(10 - r.time)));
     const xp = BASE_XP[it.kind] + bonus;
     Save.addXp(xp);
+    Audio.success();
     Save.incStat('huntFixes');
+    rewardDaily(this.ui,'fix',it.key);
+    if (it.key === 'cabin/painting') Save.incStat('paintingFixes');
     Save.incStat('huntXp', xp);
     this.fixesThisRun++;
     this.captain.play('cheer');
@@ -325,6 +366,19 @@ export class HuntScene extends RoomScene {
 
   // ---------------------------------------------------------------- çerçeve
   protected override tick(dt: number, t: number): void {
+    this.crew?.update(dt,this.pos,!this.canMove());
+    if (this.transit) {
+      this.transit.left -= dt;
+      if (this.transit.left < .25) this.fadeEl.classList.add('on');
+      if (this.transit.left <= 0) {
+        const to = this.transit.to, from = this.area.id;
+        this.transit = null;
+        this.enter(to, from);
+        this.switching = false;
+        this.fadeEl.classList.remove('on');
+        this.say(ROOM_TITLES[to], 1800);
+      }
+    }
     if (this.pendingAlign >= 0) {
       this.pendingAlign -= dt;
       if (this.pendingAlign < 0 && this.pendingItem) {
@@ -386,6 +440,8 @@ export class HuntScene extends RoomScene {
     if (key === this.hudKey) return;
     this.hudKey = key;
     this.cardTitle.textContent = this.area.title;
+    this.routes.textContent = 'Bağlantılar: ' + this.area.doors.map(d => ROOM_TITLES[d.to]).join(' · ');
+    this.hudEl.dataset.room = this.area.id;
     this.cardRoom.replaceChildren('Bu odada: ', h('b', { class: n ? '' : 'clean' }, n ? `${n} yamuk` : 'kusursuz ✓'));
     this.cardTotal.replaceChildren('Düzeltilen: ', h('b', {}, String(total)), this.fixesThisRun ? ` (bu tur ${this.fixesThisRun})` : '');
   }
@@ -394,8 +450,21 @@ export class HuntScene extends RoomScene {
     super.onPause();
   }
 
+  captureProgress(): InteriorProgress {
+    return { sceneId: this.id, items: [...this.state].map(([k, v]) => [k, { ...v }]), visited: [...this.visited] };
+  }
+
+  restoreProgress(progress: InteriorProgress): void {
+    this.restored = true;
+    this.state = new Map(progress.items.map(([k, v]) => [k, { ...v }]));
+    this.visited = new Set(progress.visited);
+  }
+
   override dispose(): void {
+    this.crew?.dispose();
+    this.crew = null;
     this.switching = false;
+    this.transit = null;
     this.align?.game.dispose();
     this.align = null;
     this.stopRadarVisuals();

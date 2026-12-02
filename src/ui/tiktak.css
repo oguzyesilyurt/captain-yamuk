@@ -1,0 +1,172 @@
+/* ================================================================ TikTak HUD (TikTakScene ile lazy yüklenir) */
+.tk-hud {
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: none !important;
+  --pad-t: calc(10px + var(--sat));
+  --pad-r: calc(12px + var(--sar));
+  --pad-b: calc(12px + var(--sab));
+  --pad-l: calc(12px + var(--sal));
+  font-variant-numeric: tabular-nums;
+}
+.tk-hud .tk-controls > *, .tk-pedals > * { pointer-events: auto; }
+
+/* Sol üst: canlı sayaçlar */
+.tk-card {
+  position: absolute; top: var(--pad-t); left: var(--pad-l); width: 206px;
+  padding: 9px 12px 10px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px;
+  background: linear-gradient(150deg, rgba(40, 32, 70, 0.66), rgba(18, 22, 48, 0.74));
+  box-shadow: 0 8px 22px rgba(10, 10, 30, 0.3); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.tk-row { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.tk-lbl { font-size: 9.5px; font-weight: 900; letter-spacing: 0.8px; opacity: 0.62; flex: 1; }
+.tk-card .tk-row b { font-size: 14px; font-weight: 900; }
+.tk-waste-box { margin-top: 4px; padding: 6px 8px 5px; border-radius: 12px; background: rgba(255, 127, 87, 0.16); border: 1px solid rgba(255, 160, 100, 0.4); display: flex; flex-direction: column; }
+.tk-waste { font-size: 21px; font-weight: 900; line-height: 1.1; background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; display: inline-block; transform-origin: 0 60%; }
+.tk-waste.bump { animation: tk-bump 0.35s var(--ease-out); }
+.tk-waste-box small { font-size: 10px; font-weight: 800; opacity: 0.7; }
+.tk-mock { margin-top: 4px; }
+.tk-mpct { font-size: 13px; font-weight: 900; color: #ffd98f; }
+.tk-mbar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; margin: 3px 0 2px; }
+.tk-mbar i { display: block; height: 100%; border-radius: 4px; transform-origin: 0 50%; transition: transform 0.25s linear; background: linear-gradient(90deg, #8fd8ff, #ffc861 55%, #ff6a4a); background-size: 190px 100%; }
+.tk-mlbl { font-size: 10.5px; font-weight: 800; opacity: 0.85; display: block; transform: rotate(-1deg); transform-origin: 0 50%; }
+
+/* Üst orta: güzergâh şeridi + görev */
+.tk-top { position: absolute; top: calc(var(--pad-t) + 4px); left: 50%; transform: translateX(-50%); width: min(400px, 40vw); display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.tk-route { position: relative; width: 100%; height: 26px; }
+.tk-route-track { position: absolute; left: 0; right: 0; top: 11px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.26); overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.tk-route-fill { display: block; height: 100%; background: var(--sunset); transform-origin: 0 50%; transform: scaleX(0); }
+.tk-mark { position: absolute; top: 0; transform: translateX(-50%); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: rgba(22, 26, 54, 0.8); border: 1.5px solid rgba(255, 255, 255, 0.5); }
+.tk-route-car { position: absolute; top: -4px; transform: translateX(-50%) scaleX(-1); font-size: 20px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); transition: left 0.2s linear; z-index: 1; }
+.tk-obj { font-size: 13px; font-weight: 900; padding: 4px 12px; border-radius: 999px; background: rgba(20, 22, 50, 0.6); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+
+/* Sağ: aile grubu */
+.tk-family { position: absolute; top: calc(var(--pad-t) + 62px); right: var(--pad-r); width: 228px; display: flex; flex-direction: column; gap: 6px; }
+.tk-msg { padding: 7px 11px 8px; border-radius: 16px 4px 16px 16px; background: linear-gradient(160deg, rgba(232, 255, 238, 0.95), rgba(205, 245, 218, 0.95)); color: #173826; box-shadow: 0 6px 16px rgba(0, 20, 40, 0.28); animation: tk-msg-in 0.45s var(--ease-out) both; transform-origin: 100% 0; }
+.tk-msg.hot { background: linear-gradient(160deg, rgba(255, 238, 226, 0.96), rgba(255, 214, 196, 0.96)); color: #4a1a10; }
+.tk-msg.leaving { animation: fade-out 0.3s ease both; }
+.tk-msg-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; white-space: nowrap; }
+.tk-msg-head span:last-child { opacity: 0.7; font-weight: 700; }
+.tk-av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 900; color: #fff; background: #2e9a63; flex: none; }
+.tk-msg.hot .tk-av { background: #e2472f; }
+.tk-msg p { margin: 2px 0 0; font-size: 12.5px; font-weight: 800; line-height: 1.25; }
+
+/* Hız göstergesi */
+.tk-speedo { position: absolute; left: 50%; bottom: calc(var(--pad-b) + 4px); transform: translateX(-50%); display: flex; align-items: baseline; gap: 5px; padding: 6px 16px; border-radius: 20px; background: rgba(18, 20, 44, 0.6); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.tk-speedo b { font-size: 34px; font-weight: 900; line-height: 1; min-width: 2.1ch; text-align: right; }
+.tk-speedo small { font-size: 11px; font-weight: 800; opacity: 0.75; }
+.tk-gear { margin-left: 6px; font-size: 13px; font-weight: 900; padding: 1px 7px; border-radius: 7px; background: rgba(255, 255, 255, 0.16); }
+
+.tk-notice { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; font-weight: 900; font-size: 15px; white-space: nowrap; background: rgba(20, 22, 50, 0.78); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3); animation: tk-notice-in 0.35s var(--ease-out) both; }
+.tk-notice[data-k='warn'] { background: rgba(140, 40, 30, 0.85); }
+.tk-notice[data-k='cash'] { background: linear-gradient(135deg, rgba(255, 216, 137, 0.96), rgba(255, 163, 92, 0.96)); color: #3a1c14; }
+
+/* Sinematik bantlar (köprü) */
+.tk-cine { position: absolute; inset: 0; }
+.tk-bar { position: absolute; left: 0; right: 0; height: 12vh; background: #07070d; animation: tk-bar-in 0.6s ease both; }
+.tk-bar.top { top: 0; transform-origin: 50% 0; }
+.tk-bar.bot { bottom: 0; transform-origin: 50% 100%; }
+.tk-cine.out .tk-bar { animation: tk-bar-out 0.55s ease both; }
+.tk-cine-title { position: absolute; left: 0; right: 0; bottom: calc(12vh + 18px); text-align: center; display: flex; flex-direction: column; gap: 2px; animation: tk-title 4.5s ease both; }
+.tk-cine-title b { font-size: clamp(30px, 6vw, 54px); font-weight: 900; letter-spacing: 6px; text-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); }
+.tk-cine-title span { font-size: 14px; font-weight: 800; opacity: 0.9; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.tk-cine.out .tk-cine-title { animation: fade-out 0.3s ease both; }
+.tk-hud.cine-on .tk-top, .tk-hud.cine-on .tk-family { opacity: 0; transition: opacity 0.3s; }
+
+/* Kontroller */
+.tk-controls { position: absolute; inset: 0; pointer-events: none; }
+.tk-steer {
+  position: absolute; left: var(--pad-l); bottom: var(--pad-b); width: 260px; height: 86px; border-radius: 43px;
+  touch-action: none; cursor: grab; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.2));
+  border: 2px solid rgba(255, 255, 255, 0.32); box-shadow: inset 0 0 20px rgba(0, 10, 30, 0.25), 0 6px 18px rgba(0, 10, 30, 0.25);
+  display: grid; place-items: center;
+}
+.tk-steer-track { position: absolute; left: 40px; right: 40px; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(255, 255, 255, 0.28); }
+.tk-steer-knob {
+  width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; color: #5a2a14; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #ffd08a 60%, #f39a54);
+  box-shadow: 0 4px 0 rgba(120, 50, 20, 0.45), 0 8px 16px rgba(0, 0, 0, 0.3); will-change: transform;
+}
+.tk-steer-knob svg { width: 46px; height: 46px; }
+.tk-steer:not(.active) .tk-steer-knob { transition: transform 0.2s var(--ease-out); }
+.tk-pedals { position: absolute; right: var(--pad-r); bottom: var(--pad-b); display: flex; align-items: flex-end; gap: 12px; }
+.tk-pedal {
+  touch-action: none; border-radius: 22px; display: grid; place-items: end center; padding-bottom: 12px;
+  font-weight: 900; font-size: 14px; letter-spacing: 1px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 10, 30, 0.3);
+  transition: transform 0.08s ease, box-shadow 0.08s ease; user-select: none; -webkit-user-select: none;
+  background-image: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0 6px, transparent 6px 16px);
+}
+.tk-pedal.gas { width: 96px; height: 150px; background-color: rgba(60, 190, 110, 0.72); }
+.tk-pedal.brake { width: 92px; height: 112px; background-color: rgba(220, 70, 55, 0.72); }
+.tk-pedal.active { transform: translateY(4px) scale(0.97); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 4px 10px rgba(0, 10, 30, 0.3); filter: brightness(1.15); }
+.tk-horn { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(30, 30, 60, 0.55); font-size: 22px; touch-action: none; cursor: pointer; margin-bottom: 4px; }
+.tk-horn:active { transform: scale(0.92); }
+.tk-hud.desk .tk-controls { display: none; }
+
+/* Brifing / rapor */
+.tk-overlay { z-index: 40; background: rgba(16, 12, 36, 0.42); }
+.tk-overlay .panel { width: min(540px, 100%); }
+.tk-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.tk-badge { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(255, 216, 137, 0.28), rgba(255, 127, 87, 0.2)); box-shadow: inset 0 0 0 1.5px rgba(255, 200, 97, 0.6); }
+.tk-badge.new { animation: tk-badge 0.7s var(--ease-out) both; }
+.tk-cup { font-size: 36px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35)); }
+.tk-badge small { font-size: 10px; font-weight: 900; letter-spacing: 1.2px; color: var(--gold); }
+.tk-badge b { display: block; font-size: 19px; font-weight: 900; }
+.tk-badge p { font-size: 13px; }
+.tk-verdict { font-weight: 800; font-style: italic; }
+.tk-report .stat.hot b { color: #ffb08a; }
+.tk-report .stat.zero b { color: #9dffc6; }
+.tk-report .stat b { font-size: 18px; }
+.tk-report .ach-chip { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 7px 11px; border-radius: 12px; background: rgba(255, 200, 97, 0.16); border: 1px solid rgba(255, 200, 97, 0.45); }
+.tk-report .ach-chip > span { grid-row: span 2; font-size: 20px; }
+.tk-report .ach-chip b { font-size: 14px; font-weight: 900; color: #ffe2a8; }
+.tk-report .ach-chip small { font-size: 11.5px; opacity: 0.85; }
+.tk-rank { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); }
+.tk-rank .rk-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tk-rank .rk-lv { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--sunset); color: #3a1c14; }
+.tk-rank .rk-head b { font-size: 15px; font-weight: 900; }
+.tk-rank .rk-xp { margin-left: auto; font-weight: 900; color: #9dffc6; }
+.tk-rank .rk-bar { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.tk-rank .rk-bar i { display: block; height: 100%; border-radius: 5px; background: var(--sunset); transform-origin: 0 50%; transition: transform 1.2s var(--ease-out) 0.25s; }
+.tk-rank small { font-size: 11px; font-weight: 700; opacity: 0.78; }
+.tk-btns { display: flex; gap: 10px; }
+.tk-btns .btn { flex: 1; }
+
+/* Alçak yatay ekran (telefon) */
+@media (max-height: 500px) {
+  .tk-card { width: 184px; padding: 7px 10px 8px; }
+  .tk-card .tk-row b { font-size: 12.5px; }
+  .tk-waste { font-size: 18px; }
+  .tk-mlbl { display: none; }
+  .tk-family { width: 200px; top: calc(var(--pad-t) + 58px); }
+  .tk-msg p { font-size: 11.5px; }
+  .tk-speedo b { font-size: 28px; }
+  .tk-steer { width: 220px; height: 76px; }
+  .tk-steer-knob { width: 62px; height: 62px; }
+  .tk-pedal.gas { height: 128px; width: 88px; }
+  .tk-pedal.brake { height: 96px; width: 84px; }
+  .tk-top { width: min(360px, 38vw); }
+  .tk-obj { font-size: 11.5px; }
+  .tk-overlay .panel { gap: 8px; padding: 12px 18px 14px; width: min(660px, 100%); }
+  .tk-overlay .panel h2 { font-size: 19px; }
+  .tk-report .stats { gap: 6px; }
+  .tk-report .stat { padding: 6px 8px; }
+  .tk-report .stat b { font-size: 14px; }
+  .tk-report .stat span { font-size: 10px; }
+  .tk-report .ach-chip small, .tk-badge p { display: none; }
+  .tk-cup { font-size: 28px; }
+  .tk-badge b { font-size: 16px; }
+  .tk-list { font-size: 12.5px; }
+}
+@media (max-height: 380px) {
+  .tk-family { display: none; }
+}
+
+@keyframes tk-bump { 40% { transform: scale(1.12); } }
+@keyframes tk-msg-in { from { opacity: 0; transform: translateX(24px) scale(0.9) rotate(3deg); } }
+@keyframes tk-notice-in { from { opacity: 0; transform: translate(-50%, 10px) scale(0.92); } }
+@keyframes tk-bar-in { from { transform: scaleY(0); } }
+@keyframes tk-bar-out { to { transform: scaleY(0); } }
+@keyframes tk-title { 0% { opacity: 0; transform: translateY(16px) scale(0.94); letter-spacing: 18px; } 15% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0.0; } }
+@keyframes tk-badge { 0% { transform: scale(0.7) rotate(-4deg); opacity: 0; } 60% { transform: scale(1.05) rotate(1deg); opacity: 1; } }

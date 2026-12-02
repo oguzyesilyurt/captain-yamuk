@@ -140,12 +140,6 @@ export class Engine {
     this.elapsed += dt;
     this.activeTime += dt;
 
-    const s = this.scenes.current;
-    if (s) {
-      s.update(dt, this.elapsed);
-      this.renderer.render(s.scene, s.camera);
-    }
-
     this.frames++;
     const span = now - this.sampleStart;
     if (span >= 1000) {
@@ -157,6 +151,16 @@ export class Engine {
       this.adaptResolution(this.stats.fps);
       this.stats.scale = this.scale;
       for (const l of this.secondListeners) l(this.stats);
+    }
+
+    // setSize çizim tamponunu temizler. Dinamik ölçek güncellemesinden SONRA çiz;
+    // aksi halde düşük FPS'de ve ekran görüntülerinde boş bir kare görünür.
+    const s = this.scenes.current;
+    if (s) {
+      s.update(dt, this.elapsed);
+      this.renderer.render(s.scene, s.camera);
+      s.renderOverlay(this.renderer);
+      if (this.canvas.dataset.scene !== s.id) this.canvas.dataset.scene = s.id;
     }
   };
 

@@ -4,6 +4,7 @@ import { GameScene, type SceneContext } from '../core/scene';
 import type { UI } from '../ui/ui';
 import { MainMenu } from '../ui/mainMenu';
 import { Sea } from '../world/sea';
+import { CaptainPortrait } from '../world/captainPortrait';
 import { DPShip } from '../world/ship';
 import { createSky, sunsetAtmosphere, type Atmosphere } from '../world/sky';
 
@@ -21,8 +22,9 @@ export class MenuScene extends GameScene {
   private menu: MainMenu;
   private target = new THREE.Vector3(0, 6, 0);
   private dist = 70;
+  private portrait = new CaptainPortrait();
 
-  constructor(ui: UI) {
+  constructor(private ui: UI) {
     super();
     this.menu = new MainMenu(ui);
   }
@@ -65,6 +67,7 @@ export class MenuScene extends GameScene {
     this.sea.setShip({ x: 0, z: 0, heading: 0, halfLength: this.ship.halfLength, halfBeam: this.ship.halfBeam, wake: 0.12, wash: 0.65 });
 
     this.menu.mount();
+    if (import.meta.env.DEV) (window as unknown as { __menu?: unknown }).__menu = { scene: this, captain: this.portrait.captain };
   }
 
   override applyQuality(q: QualityProfile): void {
@@ -79,6 +82,7 @@ export class MenuScene extends GameScene {
   }
 
   override resize(width: number, height: number): void {
+    this.portrait.resize(width, height);
     const aspect = width / Math.max(1, height);
     const cam = this.camera;
     cam.aspect = aspect;
@@ -96,6 +100,7 @@ export class MenuScene extends GameScene {
   }
 
   update(dt: number, t: number): void {
+    this.portrait.update(dt);
     this.atm.uniforms.uTime.value = t;
     // Kamera: iskele-baş omuzluğundan, yavaşça süzülen yörünge
     const az = -0.72 + Math.sin(t * 0.045) * 0.12;
@@ -113,6 +118,11 @@ export class MenuScene extends GameScene {
 
   override dispose(): void {
     this.menu.unmount();
+    this.portrait.dispose();
     super.dispose();
+  }
+
+  override renderOverlay(renderer: THREE.WebGLRenderer): void {
+    if (!this.ui.sheetOpen) this.portrait.render(renderer);
   }
 }

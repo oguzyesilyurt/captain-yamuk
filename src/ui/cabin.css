@@ -32,7 +32,8 @@
 /* Kaptanın konuşma balonu */
 .cb-say {
   position: absolute; top: calc(var(--pad-t) + 4px); left: 50%; transform: translateX(-50%);
-  max-width: min(440px, 60vw); padding: 9px 16px; border-radius: 18px 18px 18px 6px;
+  /* oda kartı (≤300 px) ile sağ üst düğmeler arasında kalır */
+  width: max-content; max-width: max(240px, min(440px, calc(100% - 2 * var(--pad-l) - 624px))); padding: 9px 16px; border-radius: 18px 18px 18px 6px;
   font-size: 14px; font-weight: 800; text-align: center; color: #2a1a14;
   background: rgba(255, 250, 240, 0.95); box-shadow: 0 8px 20px rgba(20, 10, 30, 0.3);
   animation: cb-say-in 0.35s var(--ease-out) both;
@@ -49,7 +50,7 @@
   .cb-act b { font-size: 14.5px; }
   .cb-act-ico { width: 38px; height: 38px; font-size: 19px; }
   .cb-emote { bottom: calc(var(--pad-b) + 72px); }
-  .cb-say { font-size: 12.5px; padding: 7px 13px; }
+  .cb-say { font-size: 12.5px; padding: 7px 13px; max-width: max(240px, min(440px, calc(100% - 2 * var(--pad-l) - 444px))); }
 }
 @media (min-width: 1200px) and (min-height: 700px) {
   .cb-hud { zoom: 1.25; }

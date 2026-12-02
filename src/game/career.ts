@@ -2,6 +2,7 @@
  * Ortak kariyer: XP → seviye → rütbe, ve gerçek oyun olaylarıyla açılan başarılar.
  * Tüm modlar XP'yi Save.addXp ile ekler; seviye XP'den türetilir (ayrıca saklanmaz).
  */
+import { Audio } from './audio';
 import { Save } from '../core/save';
 
 export const MAX_LEVEL = 50;
@@ -87,8 +88,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'straightestCaptain', title: 'Dünyanın En Düz Kaptanı', text: 'Su terazisi seni referans alıyor.', how: 'En az bir arıza yaşanan vardiyayı 92+ puanla bitir.', xp: 100 },
   { id: 'yamukPhd', title: 'Yamukluk Doktorası', text: 'Tez konusu: “Gemi neden hep yamuk görünür?”', how: '10 DP vardiyası tamamla.', xp: 120 },
   { id: 'tablecloth', title: 'Masa Örtüsü Operasyonu', text: 'Yemek salonundaki örtü nihayet düz.', how: 'Yamukluk Avı’nda bir masa örtüsünü düzelt.', xp: 30 },
-  { id: 'bridgeAndBack', title: 'Köprüden Geçtim Geldim', text: 'Gittin, geçtin, döndün.', how: 'TikTak Macerası’nda köprüyü geç.', xp: 30, mode: 'tiktak' },
-  { id: 'transportPlanner', title: 'Asrın Ulaşım Planlamacısı', text: 'Hiçbir yere varmadan yolculuğunu başarıyla tamamladın.', how: 'TikTak Macerası’nı tamamla.', xp: 80, mode: 'tiktak' },
+  { id: 'bridgeAndBack', title: 'Köprüden Geçtim Geldim', text: 'Gittin, geçtin, döndün.', how: 'TikTak Macerası’nda köprüden geç ve geri gel.', xp: 30 },
+  { id: 'transportPlanner', title: 'Asrın Ulaşım Planlamacısı', text: 'Hiçbir yere varmadan yolculuğunu başarıyla tamamladın.', how: 'TikTak Macerası’nı tamamla ve aracı iade et.', xp: 80 },
 ];
 
 export const achievementDef = (id: AchievementId): AchievementDef => ACHIEVEMENTS.find((a) => a.id === id)!;
@@ -101,5 +102,6 @@ export function unlockAchievement(id: AchievementId): AchievementDef | null {
   if (!Save.unlock(id)) return null;
   const def = achievementDef(id);
   Save.addXp(def.xp);
+  Audio.success();
   return def;
 }

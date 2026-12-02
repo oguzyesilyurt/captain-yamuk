@@ -39,7 +39,7 @@ export class Cabin extends Room {
     super({ w: W, d: D, floor: floorTexture });
     this.rug = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.73), this.shared.get('rug'));
     this.rug.rotation.set(-Math.PI / 2, 0, 0.12); // elbette yamuk
-    this.rug.position.set(0.3, 0.009, 0.55);
+    this.rug.position.set(0.3, 0.02, 0.55);
     this.rug.receiveShadow = true;
     this.group.add(this.rug);
     this.buildWalls(trophies, total);
@@ -149,7 +149,7 @@ export class Cabin extends Room {
     const cert = (x: number, key: string) => {
       b.add('woodDark', rbox(0.48, 0.38, 0.03, 0.015), mat(x, 1.62, 0.02));
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), m.get(key));
-      plane.position.set(x, 1.62, 0.037);
+      plane.position.set(x, 1.62, 0.043);
       g.add(plane);
     };
     cert(-0.62, 'cert1');
@@ -165,7 +165,7 @@ export class Cabin extends Room {
     }
     for (const mesh of b.build(m.all())) g.add(mesh);
     for (const [hand, len, w] of [[this.hourHand, 0.1, 0.016], [this.minuteHand, 0.15, 0.011]] as const) {
-      hand.position.set(cx, cy, 0.05);
+      hand.position.set(cx, cy, hand === this.hourHand ? 0.058 : 0.071);
       const hm = new THREE.Mesh(rbox(w, len, 0.008, 0.004), m.get('dark'));
       hm.position.y = len / 2 - 0.015;
       hand.add(hm);
@@ -203,7 +203,7 @@ export class Cabin extends Room {
     box(-W, -3.03, -0.45, 0.05);
 
     // ---- çalışma masası (pencere altında)
-    const dz = -2.47;
+    const dz = -2.42;
     b.add('wood', rbox(1.64, 0.05, 0.64, 0.02), mat(0.9, 0.75, dz));
     b.add('wood', rbox(0.44, 0.72, 0.58, 0.03), mat(1.46, 0.37, dz));
     for (const y of [0.22, 0.48]) {
@@ -217,7 +217,7 @@ export class Cabin extends Room {
     b.add('dark', rod(V(0.8, 0.78, -2.64), V(0.8, 0.95, -2.64), 0.02));
     b.add('dark', rbox(0.62, 0.38, 0.04, 0.02), mat(0.8, 1.05, -2.62));
     const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.32), this.shared.get('screen'));
-    screen.position.set(0.8, 1.05, -2.598);
+    screen.position.set(0.8, 1.05, -2.592);
     this.screenMat = screen.material as THREE.MeshBasicMaterial;
     this.group.add(screen);
     b.add('dark', rbox(0.44, 0.025, 0.15, 0.01), mat(0.8, 0.79, -2.32));
@@ -250,8 +250,8 @@ export class Cabin extends Room {
     C.push({ kind: 'circle', x: 0.85, z: -1.85, r: 0.3 });
 
     // ---- elbise dolabı (doğu duvarı, kuzey köşe)
-    const wx = 3.27;
-    const wz = -2.13;
+    const wx = 3.22;
+    const wz = -2.06;
     b.add('wood', rbox(0.62, 2.05, 1.28, 0.05, 4), mat(wx, 1.065, wz));
     b.add('woodDark', rbox(0.68, 0.07, 1.34, 0.03), mat(wx, 2.11, wz));
     b.add('woodDark', rbox(0.66, 0.08, 1.3, 0.03), mat(wx, 0.04, wz));
@@ -274,9 +274,9 @@ export class Cabin extends Room {
     }
     // ceket (askıda, karakterle aynı kalıp) — portmantonun batı tarafında
     const jx = cx - 0.17;
-    b.add('navy', jacketGeometry(), mat(jx, 1.12, cz, 0, -Math.PI / 2 + 0.08));
+    b.add('white', jacketGeometry(), mat(jx, 1.12, cz, 0, -Math.PI / 2 + 0.08));
     for (const s of [-1, 1]) {
-      b.add('dark', rbox(0.13, 0.025, 0.1, 0.012), mat(jx, 1.6, cz + s * 0.15, s * 0.3, -Math.PI / 2));
+      b.add('navy', rbox(0.13, 0.025, 0.1, 0.012), mat(jx, 1.6, cz + s * 0.15, s * 0.3, -Math.PI / 2));
       for (let k = 0; k < 3; k++) b.add('gold', rbox(0.1, 0.012, 0.016, 0.005), mat(jx, 1.615, cz + s * (0.12 + k * 0.025), s * 0.3, -Math.PI / 2));
     }
     for (const y of [1.45, 1.35, 1.25]) b.add('gold', new THREE.SphereGeometry(0.014, 8, 6), mat(jx - 0.12, y, cz + 0.05));
@@ -308,7 +308,7 @@ export class Cabin extends Room {
     b.add('gold', rbox(0.2, 0.25, 0.025, 0.012), m.clone().multiply(mat(0, 0.125, 0, -0.18)));
     b.add('woodDark', rod(V(0, 0.02, -0.01), V(0, 0.18, -0.08), 0.008), m.clone());
     const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), this.shared.get(key));
-    photo.applyMatrix4(m.clone().multiply(mat(0, 0.125, 0.0135, -0.18)));
+    photo.applyMatrix4(m.clone().multiply(mat(0, 0.125, 0.021, -0.18)));
     this.group.add(photo);
   }
 

@@ -1,3 +1,5 @@
+import { Audio } from '../audio';
+
 /**
  * Aile grubu bildirimleri: yamukluk eşikleri yukarı doğru geçildiğinde komik mesaj üretir.
  * Eşik altına belirgin şekilde inilince (histerezis) aynı eşik yeniden tetiklenebilir.
@@ -45,6 +47,7 @@ export class FamilyChat {
     for (const lv of LEVELS) if (lv <= hit) this.armed.delete(lv);
     this.cooldown = COOLDOWN;
     this.count++;
+    Audio.notify();
     return { level: hit, sender: this.pickSender(), text: this.pickText(hit) };
   }
 

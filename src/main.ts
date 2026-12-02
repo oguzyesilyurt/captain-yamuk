@@ -6,7 +6,10 @@ import { installInputGuards } from './platform/inputGuards';
 import { setupPwa } from './platform/pwa';
 import { UI } from './ui/ui';
 
+import { Audio } from './game/audio';
+
 installInputGuards();
+Audio.install();
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = new Engine(canvas, resolveQuality(Save.settings.quality));
@@ -46,14 +49,26 @@ window.addEventListener('blur', () => {
   if (document.visibilityState === 'visible' && !engine.isPaused) ui.showPause();
 });
 
-engine.scenes.onChange((s) => ui.setScene(s));
+engine.scenes.onChange((s) => { ui.setScene(s); Audio.setScene(s.id); });
+engine.onPauseChange((paused) => Audio.setPaused(paused));
 
 const loadMenu = () => engine.scenes.load(() => import('./scenes/MenuScene').then((m) => new m.MenuScene(ui)));
+let interiorProgress: import('./scenes/HuntScene').InteriorProgress | null = null;
 ui.nav = {
   menu: () => void ui.transition(loadMenu),
-  shift: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/DPScene').then((m) => new m.DPScene(ui)))),
+  shift: () => {
+    const current = engine.scenes.current;
+    if (current && 'captureProgress' in current) interiorProgress = (current as import('./scenes/HuntScene').HuntScene).captureProgress();
+    void ui.transition(() => engine.scenes.load(() => import('./scenes/DPScene').then((m) => new m.DPScene(ui))));
+  },
+  bridge: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => {
+    const scene = new m.HuntScene(ui, 'bridge', interiorProgress?.sceneId ?? 'hunt');
+    if (interiorProgress) scene.restoreProgress(interiorProgress);
+    return scene;
+  }))),
   cabin: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/CabinScene').then((m) => new m.CabinScene(ui)))),
   hunt: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => new m.HuntScene(ui)))),
+  tiktak: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/TikTakScene').then((m) => new m.TikTakScene(ui)))),
 };
 
 setupPwa({
@@ -65,6 +80,11 @@ setupPwa({
 async function boot(): Promise<void> {
   await loadMenu();
   engine.start();
+  // İlk gerçek 3B kare çizilmeden açılış perdesini kaldırma.
+  await new Promise<void>((resolve) => {
+    const check = () => canvas.dataset.scene ? resolve() : requestAnimationFrame(check);
+    requestAnimationFrame(check);
+  });
   const splash = document.getElementById('splash');
   splash?.classList.add('hidden');
   setTimeout(() => splash?.remove(), 500);

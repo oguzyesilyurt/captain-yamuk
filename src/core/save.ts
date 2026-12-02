@@ -16,6 +16,18 @@ export interface Achievement {
   unlockedAt: number; // epoch ms
 }
 
+export type DailyTaskId = 'dp' | 'log' | 'drink' | 'fix' | 'equipment';
+export interface DailyData {
+  day: string;
+  counts: Record<DailyTaskId, number>;
+  rewarded: DailyTaskId[];
+  fixedIds: string[];
+}
+
+export function freshDaily(day = ''): DailyData {
+  return { day, counts: { dp: 0, log: 0, drink: 0, fix: 0, equipment: 0 }, rewarded: [], fixedIds: [] };
+}
+
 export interface SaveData {
   v: number;
   settings: Settings;
@@ -23,7 +35,8 @@ export interface SaveData {
   achievements: Record<string, Achievement>;
   /** Sayısal istatistikler: oturum sayısı, oyun süresi (sn) vb. */
   stats: Record<string, number>;
-  meta: { createdAt: number; installHintDismissed: boolean };
+  daily: DailyData;
+  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean };
 }
 
 const KEY = 'captain-yamuk:save';
@@ -36,7 +49,8 @@ function defaults(): SaveData {
     progress: { xp: 0 },
     achievements: {},
     stats: {},
-    meta: { createdAt: Date.now(), installHintDismissed: false },
+    daily: freshDaily(),
+    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false },
   };
 }
 
@@ -60,7 +74,7 @@ function sanitize(raw: unknown): SaveData {
   }
   if (isObj(raw.achievements)) {
     for (const [id, a] of Object.entries(raw.achievements)) {
-      if (isObj(a) && typeof a.unlockedAt === 'number') d.achievements[id] = { unlockedAt: a.unlockedAt };
+      if (isObj(a) && typeof a.unlockedAt === 'number' && Number.isFinite(a.unlockedAt) && a.unlockedAt > 0) d.achievements[id] = { unlockedAt: a.unlockedAt };
     }
   }
   if (isObj(raw.stats)) {
@@ -69,6 +83,18 @@ function sanitize(raw: unknown): SaveData {
   if (isObj(raw.meta)) {
     if (typeof raw.meta.createdAt === 'number') d.meta.createdAt = raw.meta.createdAt;
     if (typeof raw.meta.installHintDismissed === 'boolean') d.meta.installHintDismissed = raw.meta.installHintDismissed;
+    if (typeof raw.meta.dailyCollapsed === 'boolean') d.meta.dailyCollapsed = raw.meta.dailyCollapsed;
+  }
+  if (isObj(raw.daily) && typeof raw.daily.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) {
+    d.daily.day = raw.daily.day;
+    if (isObj(raw.daily.counts)) for (const id of ['dp', 'log', 'drink', 'fix', 'equipment'] as const) {
+      const n = raw.daily.counts[id];
+      if (typeof n === 'number' && Number.isFinite(n)) d.daily.counts[id] = Math.max(0, Math.min(id === 'fix' ? 3 : 1, Math.floor(n)));
+    }
+    if (Array.isArray(raw.daily.fixedIds)) d.daily.fixedIds = [...new Set(raw.daily.fixedIds.filter((s): s is string => typeof s === 'string' && s.length < 100))].slice(0, 3);
+    d.daily.counts.fix = d.daily.fixedIds.length;
+    const rewards = raw.daily.rewarded;
+    if (Array.isArray(rewards)) d.daily.rewarded = (['dp', 'log', 'drink', 'fix', 'equipment'] as const).filter(id => rewards.includes(id) && d.daily.counts[id] >= (id === 'fix' ? 3 : 1));
   }
   return d;
 }

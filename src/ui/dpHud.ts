@@ -520,7 +520,7 @@ export class DPHud {
     this.openOverlay(panel);
   }
 
-  showReport(r: ShiftReport, onRetry: () => void, onMenu: () => void): void {
+  showReport(r: ShiftReport, onRetry: () => void, onReturn: () => void): void {
     const stat = (label: string, value: string) => h('div', { class: 'stat' }, h('b', {}, value), h('span', {}, label));
     this.el.classList.add('ended');
 
@@ -589,8 +589,8 @@ export class DPHud {
       h(
         'div',
         { class: 'dp-actions' },
-        h('button', { class: 'btn ghost', onclick: onMenu }, 'Ana menü'),
-        h('button', { class: 'btn primary', onclick: onRetry }, 'Yeni vardiya'),
+        h('button', { class: 'btn primary', onclick: onReturn }, 'Köprüüstüne dön'),
+        h('button', { class: 'btn ghost', onclick: onRetry }, 'Yeni vardiya'),
       ),
     );
     this.openOverlay(panel);

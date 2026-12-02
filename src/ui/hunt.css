@@ -9,10 +9,12 @@
 .hn-card p { margin: 3px 0 0; font-size: 12.5px; font-weight: 700; opacity: 0.9; }
 .hn-card p b { color: #ffd08a; }
 .hn-card p b.clean { color: #7fe0a8; }
+.hn-card { max-width: 300px; } /* üst ortadaki konuşma balonuna yer bırakır */
+.hn-card .hn-routes { font-size: 10px; color: #b8d9ed; }
 
 /* Radar düğmesi: çevresindeki halka bekleme süresini gösterir */
 .hn-radar {
-  position: absolute; right: calc(var(--pad-r) + 4px); top: calc(var(--pad-t) + 2px);
+  position: absolute; right: calc(var(--pad-r) + 64px); top: calc(var(--pad-t) + 2px);
   width: 74px; height: 74px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
   pointer-events: auto; touch-action: manipulation; font: inherit; color: #062a22;
   background: conic-gradient(#7fe0a8 calc(var(--p, 1) * 360deg), rgba(255, 255, 255, 0.18) 0);
@@ -72,11 +74,11 @@
   background: rgba(24, 18, 48, 0.86); box-shadow: 0 12px 30px rgba(10, 6, 24, 0.45);
 }
 .al-wrap.leaving .al-card { animation: al-out 0.25s ease both; }
-.al-head { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 15px; }
-.al-head > span { flex: 1; }
+.al-card .al-head { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 15px; }
+.al-card .al-head > span { flex: 1; }
 .al-deg { font-size: 18px; color: #ffd08a; min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
 .al-deg.ok { color: #7fe0a8; }
-.al-x { width: 36px; height: 36px; font-size: 15px; }
+.al-x { width: 44px; height: 44px; font-size: 15px; }
 .al-cv { width: 100%; height: auto; aspect-ratio: 9 / 5; border-radius: 14px; background: rgba(10, 8, 26, 0.45); touch-action: none; cursor: ew-resize; }
 
 .al-level {
@@ -91,7 +93,7 @@
 .al-bubble.ok { box-shadow: 0 0 0 3px rgba(127, 224, 168, 0.8); }
 
 .al-row { display: flex; align-items: center; gap: 10px; }
-.al-btn { width: 54px; height: 54px; font-size: 20px; touch-action: none; }
+.al-card .al-btn { width: 54px; height: 54px; font-size: 20px; touch-action: none; }
 .al-hold { flex: 1; position: relative; height: 24px; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.14); display: grid; place-items: center; }
 .al-hold span { position: relative; font-size: 12px; font-weight: 900; }
 .al-hold-fill { position: absolute; inset: 0; background: #7fe0a8; transform-origin: left; transform: scaleX(0); }
@@ -100,12 +102,12 @@
 @media (max-height: 460px) {
   .hn-radar { width: 62px; height: 62px; }
   .hn-radar > span { width: 52px; height: 52px; font-size: 18px; }
-  .hn-card { padding: 6px 11px 7px; min-width: 150px; }
+  .hn-card { padding: 6px 11px 7px; min-width: 150px; max-width: 210px; }
   .hn-card h2 { font-size: 13.5px; }
   .hn-card p { font-size: 11.5px; }
   .al-card { gap: 5px; padding: 8px 12px 10px; width: min(330px, 46vw); }
   .al-cv { aspect-ratio: 9 / 4; }
-  .al-btn { width: 46px; height: 46px; }
+  .al-card .al-btn { width: 46px; height: 46px; }
   .al-tip { display: none; }
 }
 

@@ -33,13 +33,13 @@ export class MainMenu {
 
   private items(): MenuItem[] {
     return [
-      { id: 'shift', label: 'Vardiyaya Başla', sub: 'DP operasyonu', icon: 'shift', primary: true, action: () => this.ui.nav?.shift() },
-      { id: 'tiktak', label: 'TikTak Macerası', sub: 'Köprüden geç, geri dön', icon: 'car' },
+      { id: 'shift', label: 'Vardiyaya Başla', sub: 'Kabinden köprüüstüne', icon: 'shift', primary: true, action: () => this.ui.nav?.cabin() },
+      { id: 'tiktak', label: 'TikTak Macerası', sub: 'Köprüden geç, geri dön', icon: 'car', action: () => this.ui.nav?.tiktak() },
       { id: 'hunt', label: 'Yamukluk Avı', sub: 'Eğri ne varsa düzelt', icon: 'hunt', action: () => this.ui.nav?.hunt() },
       { id: 'cabin', label: 'Kaptanın Kabini', sub: 'Kişisel karargâh', icon: 'cabin', action: () => this.ui.nav?.cabin() },
       { id: 'achievements', label: 'Başarılar', sub: 'Kupa rafı', icon: 'trophy', action: () => this.ui.openAchievements() },
       { id: 'stats', label: 'İstatistikler', sub: 'Seyir defteri', icon: 'stats', action: () => this.ui.openStats() },
-      { id: 'settings', label: 'Ayarlar', sub: 'Grafik ve ekran', icon: 'settings', action: () => this.ui.openSettings() },
+      { id: 'settings', label: 'Ayarlar', sub: 'Ses, grafik ve ekran', icon: 'settings', action: () => this.ui.openSettings() },
     ];
   }
 

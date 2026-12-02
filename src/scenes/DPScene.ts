@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { rewardDaily } from '../ui/shiftActivities';
+import { Audio } from '../game/audio';
 import type { QualityProfile } from '../core/quality';
 import { isTouchDevice } from '../core/quality';
 import { Save } from '../core/save';
@@ -170,6 +172,7 @@ export class DPScene extends GameScene {
   }
 
   private onEventStart(e: ActiveEvent): void {
+    Audio.alarm();
     if (e.kind === 'dpFail' || e.kind === 'reboot') this.outageMax = this.sim.posError;
     if (e.severity === 'fault') {
       this.faults++;
@@ -212,6 +215,7 @@ export class DPScene extends GameScene {
   private endShift(failed: boolean): void {
     if (this.state === 'end') return;
     this.state = 'end';
+    if (failed) Audio.comic(); else Audio.success();
     this.controls.enabled = false;
     this.controls.reset();
     const n = Math.max(1, this.samples);
@@ -235,6 +239,8 @@ export class DPScene extends GameScene {
     }
     Save.flush();
 
+    if (!failed) rewardDaily(this.ui, 'dp');
+
     const report: ShiftReport = {
       failed,
       score,
@@ -255,7 +261,7 @@ export class DPScene extends GameScene {
     this.view.showReport(
       report,
       () => this.ui.nav?.shift(),
-      () => this.ui.nav?.menu(),
+      () => this.ui.nav?.bridge(),
     );
   }
 

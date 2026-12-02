@@ -34,7 +34,7 @@ export interface Interactable {
  */
 export abstract class RoomScene extends GameScene {
   override readonly requiresLandscape = true;
-  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
+  readonly camera = new THREE.PerspectiveCamera(40, 1, 0.35, 60);
 
   protected room!: Room;
   protected captain = new Captain();
@@ -115,8 +115,8 @@ export abstract class RoomScene extends GameScene {
       m.geometry?.dispose();
       (m.material as THREE.Material | undefined)?.dispose?.();
     });
-    this.sun.shadow.bias = -0.0005;
-    this.sun.shadow.normalBias = 0.025;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.radius = 4;
     s.add(this.hemi, this.sun, this.sun.target, this.lamp, this.captain.group);
     this.bindInput();
@@ -303,7 +303,7 @@ export abstract class RoomScene extends GameScene {
     } else if (this.faceTarget !== null) {
       this.turnTo(this.faceTarget, dt, 9);
     }
-    this.captain.group.position.set(this.pos.x, 0, this.pos.y);
+    this.captain.group.position.set(this.pos.x, this.room.floorHeight(this.pos.x, this.pos.y), this.pos.y);
     this.captain.group.rotation.y = this.yaw;
     this.captain.update(dt, v);
   }
@@ -336,6 +336,7 @@ export abstract class RoomScene extends GameScene {
     }
     const key = best ? best.id + best.label : '';
     this.near = best;
+    this.actBtn.disabled = this.captain.busy;
     if (key === this.nearKey) return;
     this.nearKey = key;
     this.actBtn.hidden = !best;
@@ -352,7 +353,7 @@ export abstract class RoomScene extends GameScene {
     const a = dt === 0 ? 1 : 1 - Math.exp(-dt * 4);
     this.focus.x += (tx - this.focus.x) * a;
     this.focus.z += (tz - this.focus.z) * a;
-    this.focus.y = 0.85;
+    this.focus.y = 0.85 + this.room.floorHeight(this.pos.x, this.pos.y);
     const d = this.fit * this.zoom;
     const cam = this.camera;
     cam.position.set(

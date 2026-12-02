@@ -18,11 +18,14 @@ import { MeshBucket, creased, mat, rod, roundedRect, slab } from './geo';
 
 /*
  * Gemi içi odalar için ortak kabuk: oyuncak maket (diorama) tarzı, tavansız.
- * Kameraya bakan duvarlar (ve üzerlerindeki süsler) şeffaflaşır; bunun için her duvar
- * kendi materyal örneklerini taşır. Oda merkezi (0,0,0), zemin y = 0; kuzey -z, batı -x.
+ * Kameraya bakan duvarlar, üzerlerindeki süslerle aynı hiyerarşide gizlenir.
+ * Oda merkezi (0,0,0), zemin y = 0; kuzey -z, batı -x.
  */
 
-export const T = 0.18; // duvar kalınlığı
+export const T = 0.24; // dışarı doğru uzanan kapalı duvar kalınlığı
+
+/** İnce kaplama yüzeyleri için fiziksel açıklığa ek derinlik tamponu payı. */
+export const SURFACE_OFFSET = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 };
 
 export type Collider = { kind: 'box'; x0: number; x1: number; z0: number; z1: number } | { kind: 'circle'; x: number; z: number; r: number };
 export type Side = 'n' | 's' | 'w' | 'e';
@@ -75,14 +78,14 @@ export const MATS: Record<string, MatFactory> = {
   shade: std('#f6e2b8', 0.8, 0, { emissive: new THREE.Color('#ffcf80'), emissiveIntensity: 0.55 }),
   glass: std('#cfeaf5', 0.08, 0.1, { transparent: true, opacity: 0.55 }),
   tea: std('#a8361e', 0.2, 0, { transparent: true, opacity: 0.85 }),
-  rug: mapped(rugTexture, 0.95, { alphaTest: 0.5 }),
-  runner: mapped(runnerTexture, 0.95),
+  rug: mapped(rugTexture, 0.95, { alphaTest: 0.5, ...SURFACE_OFFSET }),
+  runner: mapped(runnerTexture, 0.95, SURFACE_OFFSET),
   painting: mapped(paintingTexture, 0.7),
   lighthouse: mapped(lighthouseTexture, 0.7),
   chart: mapped(chartTexture, 0.8),
-  cloth1: mapped(() => clothTexture('#d4453a'), 0.9, { side: THREE.DoubleSide }),
-  cloth2: mapped(() => clothTexture('#3b6fb0'), 0.9, { side: THREE.DoubleSide }),
-  cloth3: mapped(() => clothTexture('#3e8f6a'), 0.9, { side: THREE.DoubleSide }),
+  cloth1: mapped(() => clothTexture('#d4453a'), 0.9, { side: THREE.DoubleSide, ...SURFACE_OFFSET }),
+  cloth2: mapped(() => clothTexture('#3b6fb0'), 0.9, { side: THREE.DoubleSide, ...SURFACE_OFFSET }),
+  cloth3: mapped(() => clothTexture('#3e8f6a'), 0.9, { side: THREE.DoubleSide, ...SURFACE_OFFSET }),
   cert1: mapped(() => certificateTexture('DP SERTİFİKASI', 'Dinamik Konumlandırma'), 0.8),
   cert2: mapped(() => certificateTexture('USTA GEMİCİ', 'Düzlük Bakanlığı onaylı'), 0.8),
   photo1: mapped(() => photoTexture(1), 0.6),
@@ -116,9 +119,10 @@ export class MatSet {
 
 interface FadeWall {
   group: THREE.Group;
+  decor: THREE.Group;
+  cutaway: boolean;
   nx: number;
   nz: number;
-  mats: MatSet;
   opacity: number;
 }
 
@@ -144,6 +148,7 @@ export class Room {
   readonly h: number;
   protected shared = new MatSet();
   private walls: FadeWall[] = [];
+  private shadows = false;
   private views: { mesh: THREE.Object3D; y: number; phase: number }[] = [];
 
   constructor(spec: RoomSpec) {
@@ -152,7 +157,7 @@ export class Room {
     this.h = spec.h ?? 2.5;
     const floorTex = spec.floor();
     floorTex.repeat.set(this.w, this.d);
-    this.shared.set('floor', new THREE.MeshStandardMaterial({ map: floorTex, roughness: spec.floorRough ?? 0.62 }));
+    this.shared.set('floor', new THREE.MeshStandardMaterial({ map: floorTex, roughness: spec.floorRough ?? 0.62, ...SURFACE_OFFSET }));
     this.buildBase();
   }
 
@@ -168,15 +173,19 @@ export class Room {
   private buildBase(): void {
     const { w, d } = this;
     const b = new MeshBucket();
-    b.add('base', slab(roundedRect(2 * (w + T) + 0.7, 2 * (d + T) + 0.7, 0.35), -0.5, 0.5, 0.14, 10));
+    // Ana kaidenin üstü -0.06, ahşap kaplamanın altı -0.06: aynı düzlemde
+    // iki üst yüzey bırakma (kamera dönerken görülen tarak/parazit deseni).
+    b.add('base', slab(roundedRect(2 * (w + T) + 0.7, 2 * (d + T) + 0.7, 0.35), -0.56, 0.5, 0.14, 10));
     b.add('woodDark', slab(roundedRect(2 * (w + T) + 0.36, 2 * (d + T) + 0.36, 0.22), -0.06, 0.06, 0.03, 10));
     for (const m of b.build(this.shared.all())) {
       m.castShadow = false;
+      m.receiveShadow = false;
+      m.userData.noReceiveShadow = true; // maket kaidesinde eğik gölge çizgileri oluşmasın
       this.group.add(m);
     }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(2 * w, 2 * d), this.shared.get('floor'));
     floor.rotation.x = -Math.PI / 2;
-    floor.position.y = 0.004;
+    floor.position.y = 0.008;
     floor.receiveShadow = true;
     this.group.add(floor);
   }
@@ -193,6 +202,7 @@ export class Room {
     };
     const [x, z, ry, nx, nz] = place[side];
     const g = new THREE.Group();
+    g.name = `wall-${side}`;
     g.position.set(x, 0, z);
     g.rotation.y = ry;
     const m = new MatSet();
@@ -246,10 +256,13 @@ export class Room {
       const n = Math.max(1, Math.round(l / 0.9));
       for (let i = 1; i < n; i++) b.add('woodDark', rbox(0.025, 0.74, 0.012, 0.006), mat(a + (l * i) / n, 0.47, 0.04));
     }
-    decor(g, m);
+    const ornaments = new THREE.Group();
+    ornaments.name = `wall-decor-${side}`;
+    g.add(ornaments);
+    decor(ornaments, m);
     for (const mesh of b.build(m.all())) g.add(mesh);
     this.group.add(g);
-    this.walls.push({ group: g, nx, nz, mats: m, opacity: 1 });
+    this.walls.push({ group: g, decor: ornaments, cutaway: false, nx, nz, opacity: 1 });
     return g;
   }
 
@@ -258,11 +271,13 @@ export class Room {
     return [cx - 0.45, -0.01, cx + 0.45, 2.1];
   }
 
-  /** Dışarı aralık kapı + kasa + lombar. */
-  protected door(g: THREE.Group, m: MatSet, cx: number, open = 0.5): void {
+  /** Etkileşimde dışarı açılan kapı + kasa + lombar. */
+  protected door(g: THREE.Group, m: MatSet, cx: number, _open = 0.5): void {
     const hinge = new THREE.Group();
     hinge.position.set(cx - 0.43, 0, -T);
-    hinge.rotation.y = open;
+    hinge.rotation.y = 0;
+    hinge.name = 'interactive-door';
+    hinge.userData.targetOpen = 0;
     g.add(hinge);
     const b = new MeshBucket();
     b.add('wood', rbox(0.86, 2.06, 0.06, 0.03), mat(0.43, 1.04, -0.03));
@@ -329,21 +344,20 @@ export class Room {
   // ---------------------------------------------------------------- çerçeve
   /** camX/camZ: hedeften kameraya yatay yön (birim). */
   update(dt: number, t: number, camX: number, camZ: number): void {
-    const k = 1 - Math.exp(-dt * 7);
+    this.group.traverse((o) => {
+      if (o.name === 'interactive-door') o.rotation.y += (o.userData.targetOpen - o.rotation.y) * (1 - Math.exp(-dt * 9));
+    });
     for (const w of this.walls) {
       const facing = w.nx * camX + w.nz * camZ;
-      const target = facing > 0.2 ? 0.14 : 1;
-      if (Math.abs(target - w.opacity) < 0.002) continue;
-      w.opacity += (target - w.opacity) * k;
-      if (Math.abs(target - w.opacity) < 0.004) w.opacity = target;
-      const solid = w.opacity > 0.985;
-      for (const m of Object.values(w.mats.map)) {
-        const base = (m.userData.baseOpacity ??= m.transparent ? m.opacity : 1) as number;
-        m.opacity = w.opacity * base;
-        m.transparent = !solid || base < 1;
-        m.depthWrite = solid && base >= 1;
-      }
-      w.group.traverse((o) => (o.castShadow = solid && (o as THREE.Mesh).isMesh && o.name !== 'cap'));
+      // Eşik çevresindeki küçük kamera hareketleri görünürlüğü titreştirmesin.
+      const cutaway = facing > (w.cutaway ? 0.12 : 0.24);
+      if (w.cutaway === cutaway) continue;
+      w.cutaway = cutaway;
+      // Çok katmanlı lambri/duvarı alpha-blend etmek kaide üzerinde parazit üretir.
+      // Bütün duvarı kes: yüzeyler, dekor ve gölgeleri birlikte devreden çıkar.
+      w.group.visible = w.decor.visible = !cutaway;
+      w.opacity = cutaway ? 0 : 1;
+      this.wallShadows(w, !cutaway);
     }
     // pencereden görünen ufuk geminin yalpasıyla eğilir (yamuk!)
     for (const v of this.views) {
@@ -356,13 +370,39 @@ export class Room {
   /** Oda özel animasyonları */
   protected tick(_dt: number, _t: number): void {}
 
+  /** Kapı kanatları duvarın dekor grubunda kalır; kesitte birlikte gizlenir. */
+  openDoor(x: number, z: number): void {
+    let nearest: THREE.Object3D | undefined;
+    let distance = Infinity;
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((o) => {
+      if (o.name !== 'interactive-door') return;
+      const p = o.getWorldPosition(new THREE.Vector3());
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < distance) { distance = d; nearest = o; }
+    });
+    if (nearest && distance < 1.8) nearest.userData.targetOpen = 1.45;
+  }
+
+  floorHeight(_x: number, _z: number): number { return 0; }
+
   get wallOpacities(): number[] {
     return this.walls.map((w) => w.opacity);
   }
 
-  setShadows(on: boolean): void {
-    this.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.receiveShadow = on;
+  private wallShadows(wall: FadeWall, solid: boolean): void {
+    wall.group.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      o.castShadow = this.shadows && solid && o.name !== 'cap';
+      o.receiveShadow = this.shadows && solid;
     });
+  }
+
+  setShadows(on: boolean): void {
+    this.shadows = on;
+    this.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.receiveShadow = on && !o.userData.noReceiveShadow;
+    });
+    for (const wall of this.walls) this.wallShadows(wall, !wall.cutaway && wall.opacity > 0.985);
   }
 }

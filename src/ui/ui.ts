@@ -1,8 +1,10 @@
+import { Audio } from '../game/audio';
 import type { Engine } from '../core/engine';
 import { QUALITY_LABELS, isTouchDevice, resolveQuality } from '../core/quality';
 import { Save, type QualitySetting } from '../core/save';
 import type { GameScene } from '../core/scene';
 import { ACHIEVEMENTS, levelInfo } from '../game/career';
+import { DailyChecklist } from './dailyChecklist';
 import { fullscreenSupported, isFullscreen, isIOS, isStandalone, setFullscreen } from '../platform/device';
 
 type Attrs = Record<string, string | boolean | ((e: Event) => void)>;
@@ -61,8 +63,10 @@ export function formatDuration(sec: number): string {
 export interface Navigation {
   menu(): void;
   shift(): void;
+  bridge(): void;
   cabin(): void;
   hunt(): void;
+  tiktak(): void;
 }
 
 /** Oyun arayüzü kabuğu: paneller (ayarlar/istatistik), duraklatma, dikey uyarısı, FPS ve bildirimler. */
@@ -82,8 +86,11 @@ export class UI {
   private needsLandscape = false;
   private mode: 'game' | 'menu' = 'game';
   private sheetListeners = new Set<(open: boolean) => void>();
+  private daily: DailyChecklist;
 
   constructor(private engine: Engine) {
+    this.daily = new DailyChecklist(this.root);
+    engine.onSecond(() => this.daily.refresh());
     const pauseBtn = h('button', { class: 'btn round ghost', 'aria-label': 'Duraklat', title: 'Duraklat (Esc)', onclick: () => this.showPause() });
     pauseBtn.innerHTML =
       '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="6.5" y="5" width="3.6" height="14" rx="1.4" fill="currentColor"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.4" fill="currentColor"/></svg>';
@@ -141,6 +148,7 @@ export class UI {
 
   /** Etkin sahneye göre arayüz modu. */
   setScene(s: GameScene): void {
+    this.daily.setScene(s.id);
     this.mode = s.hud;
     this.hudTop.hidden = s.hud === 'menu';
     this.root.classList.toggle('ui-menu', s.hud === 'menu');
@@ -244,6 +252,12 @@ export class UI {
         this.fps.hidden = !v;
       }),
     ];
+    for (const [key, label] of [['musicVolume', 'Müzik sesi'], ['sfxVolume', 'Efekt sesi']] as const) {
+      const input = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(Save.settings[key]), 'aria-label': label });
+      const value = h('output', {}, `${Math.round(Save.settings[key] * 100)}%`);
+      input.addEventListener('input', () => { Save.setSetting(key, Number(input.value)); value.textContent = `${Math.round(Number(input.value) * 100)}%`; });
+      body.push(h('label', { class: 'row volume-row' }, h('span', {}, label), input, value));
+    }
     if (fullscreenSupported()) body.push(toggle('Tam ekran', isFullscreen, (v) => void setFullscreen(v)));
     if (!Save.persistent) body.push(h('p', { class: 'hint' }, '⚠ Tarayıcı yerel kayda izin vermiyor; ilerleme kaydedilmeyecek.'));
     body.push(h('button', { class: 'btn primary', onclick: () => this.closeSheet() }, 'Tamam'));
@@ -295,26 +309,34 @@ export class UI {
         { class: 'stats' },
         stat('Oturum', String(st.sessions ?? 0)),
         stat('Toplam oyun süresi', formatDuration(st.playTimeSec ?? 0)),
-        stat('Başarı', `${Object.keys(Save.get().achievements).length} / ${ACHIEVEMENTS.length}`),
+        stat('Başarı', `${ACHIEVEMENTS.filter((a) => Save.isUnlocked(a.id)).length} / ${ACHIEVEMENTS.length}`),
         stat('Aile mesajı', String(st.familyMsgs ?? 0)),
         stat('Vardiya', String(st.dpShifts ?? 0)),
         stat('Tamamlanan', String(st.dpCompleted ?? 0)),
         stat('En iyi vardiya', st.dpBestScore !== undefined ? String(st.dpBestScore) : '—'),
         stat('DP süresi', formatDuration(st.dpTimeSec ?? 0)),
         stat('Atlatılan olay', String(st.dpEvents ?? 0)),
+        stat('Kabin ziyareti', String(st.cabinVisits ?? 0)),
+        stat('Av oturumu', String(st.huntRuns ?? 0)),
         stat('Tablo düzeltme', String(st.paintingFixes ?? 0)),
         stat('Düzeltilen nesne', String(st.huntFixes ?? 0)),
         stat('Av XP', String(st.huntXp ?? 0)),
         stat('Radar taraması', String(st.huntScans ?? 0)),
         stat('Konum kaybı', String(st.dpFailed ?? 0)),
+        stat('TikTak yolculuğu', `${st.tiktakDone ?? 0} / ${st.tiktakRuns ?? 0}`),
+        stat('Boşa gidilen yol', `${((st.tiktakMeters ?? 0) / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`),
+        stat('Gereksiz harcama', `${Math.round(st.tiktakSpent ?? 0).toLocaleString('tr-TR')} ₺`),
+        stat('Köprü geçişi', String(st.tiktakTolls ?? 0)),
+        stat('En hızlı TikTak', st.tiktakBestSec !== undefined ? `${Math.floor(st.tiktakBestSec / 60)}:${String(st.tiktakBestSec % 60).padStart(2, '0')}` : '—'),
       ),
-      h('p', { class: 'hint' }, `İlk açılış: ${created}. TikTak istatistikleri bu mod açıldığında burada görünecek.`),
+      h('p', { class: 'hint' }, `İlk açılış: ${created}.`),
       h('button', { class: 'btn primary', onclick: () => this.closeSheet() }, 'Tamam'),
     ]);
   }
 
   /** Alt bildirim; aksiyon butonu isteğe bağlı. `autoHideMs` verilirse kendiliğinden kapanır. */
   toast(text: string, action?: { label: string; run: () => void }, dismissible = true, autoHideMs = 0): void {
+    Audio.notify();
     const children: Node[] = [h('span', {}, text)];
     if (action) children.push(h('button', { class: 'btn primary', onclick: () => { this.hideToast(); action.run(); } }, action.label));
     if (dismissible) children.push(h('button', { class: 'btn ghost', 'aria-label': 'Kapat', onclick: () => this.hideToast() }, '✕'));

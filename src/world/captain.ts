@@ -17,10 +17,13 @@ export type BeardStyle = 'full' | 'short' | 'goatee' | 'none';
 export interface CaptainLook {
   skin: string;
   hair: string;
+  hairStyle: 'bald' | 'short';
+  hat: boolean;
   beard: BeardStyle;
   beardColor: string;
   eyes: string;
   uniform: string;
+  pants: string;
   /** Kafa / gövde oranı ince ayarı (1 = varsayılan) */
   headScale: number;
   belly: number;
@@ -29,10 +32,13 @@ export interface CaptainLook {
 export const DEFAULT_LOOK: CaptainLook = {
   skin: '#efc3a0',
   hair: '#4a3a30',
+  hairStyle: 'bald',
+  hat: false,
   beard: 'full',
   beardColor: '#5a4a40',
   eyes: '#3a2a20',
-  uniform: '#1f2c4a',
+  uniform: '#f6f3ec',
+  pants: '#f6f3ec',
   headScale: 1,
   belly: 1,
 };
@@ -95,6 +101,9 @@ export class Captain {
   private action: { kind: CaptainAction; t: number; len: number } | null = null;
 
   constructor(look: Partial<CaptainLook> = {}) {
+    this.group.name = 'captain';
+    this.face.name = 'captain-face';
+    this.capGroup.name = 'captain-cap';
     this.look = { ...DEFAULT_LOOK, ...look };
     this.buildMaterials();
     this.buildBody();
@@ -115,7 +124,8 @@ export class Captain {
       hair: std(L.hair, 0.85),
       beard: std(L.beardColor, 0.9),
       uniform: std(L.uniform, 0.62),
-      pants: std('#1a2440', 0.66),
+      pants: std(L.pants, 0.66),
+      epaulet: std('#22345a', 0.6),
       white: std('#f6f3ec', 0.5),
       gold: std('#e8b64a', 0.32, 0.55),
       shoe: std('#17171c', 0.28, 0.1),
@@ -125,6 +135,7 @@ export class Captain {
       tie: std('#16203a', 0.45),
       mouth: std('#6b2a24', 0.6),
     };
+    for (const [key, material] of Object.entries(this.mats)) material.name = `captain-${key}`;
   }
 
   /** Görünümü değiştirir: renkler anında, sakal/kafa ölçeği yüz modülü yeniden kurularak. */
@@ -135,12 +146,16 @@ export class Captain {
     this.mats.hair.color.set(L.hair);
     this.mats.beard.color.set(L.beardColor);
     this.mats.uniform.color.set(L.uniform);
+    this.mats.pants.color.set(L.pants);
     this.mats.iris.color.set(L.eyes);
+    if (L.hat && !this.capGroup.children.length) this.buildCap();
+    this.capGroup.visible = L.hat;
     this.buildFace();
   }
 
   private mesh(geo: THREE.BufferGeometry, mat: string, parent: THREE.Object3D, x = 0, y = 0, z = 0): THREE.Mesh {
     const m = new THREE.Mesh(geo, this.mats[mat]);
+    m.name = `captain-${mat}`;
     m.position.set(x, y, z);
     m.castShadow = true;
     parent.add(m);
@@ -222,11 +237,11 @@ export class Captain {
     // ---- apoletler (göğse sabit, kolla dönmez): yuvarlak plaka + 3 altın şerit
     for (const s of SIDES) {
       const ep = new THREE.Group();
-      ep.position.set(0.14 * s, 0.49, -0.005);
-      ep.rotation.z = -0.32 * s;
+      ep.position.set(0.19 * s, 0.515, -0.005);
+      ep.rotation.z = -0.22 * s;
       this.spine.add(ep);
-      this.mesh(new RoundedBoxGeometry(0.15, 0.03, 0.11, 3, 0.014), 'black', ep);
-      for (let i = 0; i < 3; i++) this.mesh(new RoundedBoxGeometry(0.018, 0.012, 0.1, 2, 0.005), 'gold', ep, (0.02 + i * 0.028) * s, 0.016, 0);
+      this.mesh(new RoundedBoxGeometry(0.15, 0.03, 0.11, 3, 0.014), 'epaulet', ep);
+      for (let i = 0; i < 3; i++) this.mesh(new RoundedBoxGeometry(0.018, 0.012, 0.1, 2, 0.005), 'gold', ep, (-0.035 + i * 0.035) * s, 0.021, 0);
       this.mesh(new THREE.SphereGeometry(0.012, 10, 8), 'gold', ep, -0.055 * s, 0.018, 0);
     }
 
@@ -267,7 +282,9 @@ export class Captain {
     this.head.position.y = 0.07;
     this.neck.add(this.head);
     this.head.add(this.face);
-    this.buildCap();
+    this.head.add(this.capGroup);
+    if (L.hat) this.buildCap();
+    this.capGroup.visible = L.hat;
   }
 
   private buildCap(): void {
@@ -313,7 +330,9 @@ export class Captain {
     f.scale.setScalar(L.headScale);
     const C = 0.15; // kafa merkezi (boyun üstü)
 
-    this.mesh(new THREE.SphereGeometry(0.17, 32, 24), 'skin', f, 0, C, 0).scale.set(1, 1.04, 0.98);
+    const scalp = this.mesh(new THREE.SphereGeometry(0.17, 32, 24), 'skin', f, 0, C, 0);
+    scalp.name = 'captain-scalp';
+    scalp.scale.set(1, 1.04, 0.98);
     // yanaklar (dolgun)
     for (const s of SIDES) this.mesh(new THREE.SphereGeometry(0.045, 14, 10), 'skin', f, 0.082 * s, C - 0.025, 0.118);
     // kulaklar
@@ -342,9 +361,11 @@ export class Captain {
     mouth.scale.set(1.3, 0.15, 0.5);
     this.mouth = mouth;
 
-    // saç: ense ve yanlar (kep altında)
-    const hair = new THREE.SphereGeometry(0.178, 28, 18, Math.PI * 0.83, Math.PI * 1.34, Math.PI * 0.18, Math.PI * 0.42);
-    this.mesh(hair, 'hair', f, 0, C + 0.01, -0.005);
+    // Kel görünümde saç geometrisi üretme; sakal ve kaşlar bağımsız kalır.
+    if (L.hairStyle === 'short') {
+      const hair = new THREE.SphereGeometry(0.178, 28, 18, Math.PI * 0.83, Math.PI * 1.34, Math.PI * 0.18, Math.PI * 0.42);
+      this.mesh(hair, 'hair', f, 0, C + 0.01, -0.005);
+    }
 
     // sakal modülü
     if (L.beard !== 'none') {

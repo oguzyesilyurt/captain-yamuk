@@ -90,6 +90,7 @@ html, body {
 
 /* ---------- HUD ---------- */
 .hud-top-right {
+  z-index: 10;
   position: absolute; top: calc(12px + var(--sat)); right: calc(12px + var(--sar));
   display: flex; gap: 10px;
 }
@@ -123,7 +124,7 @@ html, body {
 .panel h2 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 0.2px; }
 .panel p { margin: 0; opacity: 0.88; line-height: 1.4; }
 .sheet-head { display: flex; align-items: center; gap: 12px; }
-.sheet-head .btn.round { width: 42px; height: 42px; min-height: 42px; min-width: 42px; }
+.sheet-head .btn.round { width: 44px; height: 44px; min-height: 44px; min-width: 44px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .row > span { font-weight: 700; }
 .seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -134,11 +135,20 @@ html, body {
 }
 .seg button:active { transform: scale(0.96); }
 .seg button[aria-pressed='true'] { background: var(--sunset); color: #3a1c14; }
-.toggle { width: 60px; height: 34px; border-radius: 17px; border: 0; background: rgba(255, 255, 255, 0.2); position: relative; cursor: pointer; flex: none; transition: background 0.2s; }
-.toggle::after { content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--cream); transition: transform 0.22s var(--ease-out); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); }
-.toggle[aria-checked='true'] { background: #ff9d5c; }
+.toggle { width: 60px; height: 44px; padding: 0; border: 0; background: none; position: relative; cursor: pointer; flex: none; touch-action: manipulation; }
+/* 44 px dokunma alanı; görünen ray 34 px */
+.toggle::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 34px; border-radius: 17px; background: rgba(255, 255, 255, 0.2); transition: background 0.2s; }
+.toggle::after { content: ''; position: absolute; top: 9px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--cream); transition: transform 0.22s var(--ease-out); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25); }
+.toggle[aria-checked='true']::before { background: #ff9d5c; }
 .toggle[aria-checked='true']::after { transform: translateX(26px); }
 .hint { font-size: 13px; opacity: 0.72; }
+/* Kısa ekranda kaydırılan panellerin ana eylemi hep görünür kalsın */
+.panel.scrollable > .btn.primary:last-child, .panel.scrollable > .tk-btns, .panel.scrollable > .dp-actions {
+  position: sticky; bottom: 0; z-index: 1;
+}
+.panel.scrollable > .tk-btns, .panel.scrollable > .dp-actions {
+  margin: 0 -8px; padding: 8px; border-radius: 18px; background: rgba(34, 34, 80, 0.94);
+}
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .stat {
@@ -171,6 +181,11 @@ html, body {
   transform: translateX(-50%);
 }
 .toast.leaving { animation: toast-out 0.22s ease both; }
+/* Panel açıkken bildirim üstte: panelin düğmelerini örtmesin */
+#ui:has(.overlay:not([hidden]):not(.rotate)) > .toast {
+  top: calc(12px + var(--sat)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+  max-width: calc(100% - 24px - var(--sal) - var(--sar)); animation-name: toast-in-top;
+}
 .toast .btn { min-height: 40px; font-size: 15px; padding: 0 14px; }
 .toast .btn.ghost { min-width: 40px; padding: 0; }
 
@@ -238,8 +253,10 @@ html, body {
   background: rgba(255, 255, 255, 0.16); color: #fff2df;
 }
 .mi-icon svg { width: 62%; height: 62%; }
+.mi:not(.primary) .mi-icon { width: 36px; height: 36px; }
+.mi:not(.primary) .mi-chev { display: none; }
 .mi-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.mi-text b { font-size: clamp(13px, 3.7vh, 15.5px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.1px; }
+.mi-text b { font-size: clamp(13px, 3.7vh, 14.5px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.1px; }
 .mi-text small { display: block; font-size: 11px; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .mi-chev { flex: none; width: 18px; height: 18px; opacity: 0.7; }
 .mi-chev svg { width: 100%; height: 100%; }
@@ -308,6 +325,12 @@ html, body {
 }
 
 /* Büyük ekran: menüyü orantılı büyüt */
+@media (max-width: 1000px) and (min-aspect-ratio: 1/1) {
+  .mi:not(.primary) .mi-chev { display: none; }
+  .mi:not(.primary) .mi-icon { width: 34px; height: 34px; }
+  .mi:not(.primary) .mi-text b { font-size: 14px; }
+}
+
 @media (min-width: 1200px) and (min-height: 700px) and (min-aspect-ratio: 1/1) {
   .menu { zoom: 1.35; }
 }
@@ -360,7 +383,9 @@ html, body {
 .cr-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .cr-bar i { display: block; height: 100%; border-radius: 3px; background: var(--sunset); transform-origin: 0 50%; }
 .cr-body small { font-size: 10.5px; font-weight: 700; opacity: 0.75; }
-.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.volume-row input { min-width: 60px; width: 42%; height: 44px; margin: -6px 0; accent-color: var(--gold); }
+.volume-row output { min-width: 40px; text-align: right; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 8px; }
 .ach-card { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12); }
 .ach-card.on { background: linear-gradient(135deg, rgba(255, 216, 137, 0.24), rgba(255, 127, 87, 0.14)); border-color: rgba(255, 200, 97, 0.55); }
 .ach-card.soon { opacity: 0.6; }

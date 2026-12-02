@@ -48,7 +48,9 @@ function serviceWorker(): Plugin {
         hash.update(readFileSync(p));
       }
       const precache = ['./', ...files.filter((f) => f !== 'sw.js')];
-      const source = readFileSync(resolve(root, 'build/sw-template.js'), 'utf8')
+      const template = readFileSync(resolve(root, 'build/sw-template.js'), 'utf8');
+      hash.update(template);
+      const source = template
         .replace('__VERSION__', hash.digest('hex').slice(0, 12))
         .replace('__PRECACHE__', JSON.stringify(precache));
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
