@@ -27,11 +27,11 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] D3. En az 4 farklı düzeltme animasyonu (döndürüp oturtma, sallanma, kaydırma, hafif vurma), nesne türüne göre.
 
 ## E) Gemi hayatı
-- [ ] E1. İç mekânda hafif yalpa (kamera + sallanan lambalar), kötü havada artar; Ayarlar'da "hareket hassasiyeti".
-- [ ] E2. NPC sohbetleri: çok satırlı diyalog, 2-3 cevap seçeneği, tekrarlamayan replikler.
-- [ ] E3. Vardiya düzeni: 4 saat nöbet / 4 saat istirahat (hızlandırılmış saat, ekranda saat ve durum). İstirahatte uyku/telefon/gezme serbest.
-- [ ] E4. Beybaba (1. Zabit) devriyesi: nöbette boş gezerken görüş konisi, "!" uyarısı, saklanma/kaçma; yakalanınca komik azar + XP cezası.
-- [ ] E5. Nöbette DP uzun süre kontrol edilmezse sürüklenme, heading kayması, ekranın yavaşça yamulması, Kuzenler mesajı.
+- [x] E1. İç mekânda hafif yalpa (kamera + sallanan lambalar), kötü havada artar; Ayarlar'da "hareket hassasiyeti".
+- [x] E2. NPC sohbetleri: çok satırlı diyalog, 2-3 cevap seçeneği, tekrarlamayan replikler.
+- [x] E3. Vardiya düzeni: 4 saat nöbet / 4 saat istirahat (hızlandırılmış saat, ekranda saat ve durum). İstirahatte uyku/telefon/gezme serbest.
+- [x] E4. Beybaba (1. Zabit) devriyesi: nöbette boş gezerken görüş konisi, "!" uyarısı, saklanma/kaçma; yakalanınca komik azar + XP cezası.
+- [x] E5. Nöbette DP uzun süre kontrol edilmezse sürüklenme, heading kayması, ekranın yavaşça yamulması, Kuzenler mesajı.
 
 ## F) Gemi sürüşü ve deniz trafiği
 - [ ] F1. Transit modu: köprüüstünden gaz + dümen ile sür, sonraki çalışma noktasına git, orada DP'ye geç.

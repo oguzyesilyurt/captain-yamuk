@@ -225,8 +225,12 @@ for (const s of sizes) {
       }
       await near('corridor', 'crew:');
       await page.locator('.cb-act').click();
-      await expect(page.locator('.cb-say')).toBeVisible();
+      await expect(page.locator('.dl-panel')).toBeVisible();
       await check('corridor-talk');
+      for (let i = 0; i < 8 && (await page.locator('.dl-choice').count()) === 0; i++) await page.locator('.dl-next').click();
+      await check('corridor-talk-choices');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.dl-panel')).toHaveCount(0);
       // Yamukluk hizalama oyunu
       await page.evaluate(() => {
         const sc = (window as any).__hunt.scene;

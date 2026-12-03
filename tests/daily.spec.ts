@@ -137,10 +137,20 @@ test('dört mürettebat: devriye, engeller, konuşma ve sahne temizliği',async(
     expect(Math.hypot(after.x-before.x,after.z-before.z)).toBeGreaterThan(.1);
     expect(after.valid).toBe(true);
     await activity(page,room,'crew:'+before.name);
-    await expect(page.locator('.cb-say')).toContainText(before.name+':');
-    const first=await page.locator('.cb-say').textContent();
-    await page.locator('.cb-act').click();
-    await expect(page.locator('.cb-say')).not.toHaveText(first!);
+    // çok satırlı sohbet: kişi adı, Devam ile ilerler, 2-3 seçenek, tıkanınca kapanır
+    const panel=page.locator('.dl-panel');
+    await expect(panel).toContainText(before.name);
+    const first=await page.locator('.dl-text').textContent();
+    for(let i=0;i<8 && await page.locator('.dl-choice').count()===0;i++) await page.locator('.dl-next').click();
+    expect(await page.locator('.dl-choice').count()).toBeGreaterThanOrEqual(2);
+    expect(await page.locator('.dl-choice').count()).toBeLessThanOrEqual(3);
+    await page.locator('.dl-choice').first().click();
+    await expect(page.locator('.dl-text')).not.toHaveText(first!);
+    for(let i=0;i<12 && await panel.count();i++) {
+      if(await page.locator('.dl-choice').count()) await page.locator('.dl-choice').first().click();
+      else await page.locator('.dl-next').click();
+    }
+    await expect(panel).toHaveCount(0);
     const audit=await page.evaluate(()=>{
       const s=(window as any).__hunt.scene;
       s.pos.set(100,100);

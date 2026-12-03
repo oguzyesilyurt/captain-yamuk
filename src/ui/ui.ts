@@ -148,7 +148,7 @@ export class UI {
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.busy) return;
       // açık telefonu sahne kapatır (Esc = telefonu kapat, duraklatma değil)
-      if (this.root.querySelector('.ph-ov:not([hidden])')) return;
+      if (this.root.querySelector('.ph-ov:not([hidden]), .dl-panel')) return;
       if (!this.sheet.hidden) this.closeSheet();
       else if (this.mode === 'menu') return;
       else if (this.pauseOverlay.hidden) this.showPause();
@@ -270,6 +270,13 @@ export class UI {
       const value = h('output', {}, `${Math.round(Save.settings[key] * 100)}%`);
       input.addEventListener('input', () => { Save.setSetting(key, Number(input.value)); value.textContent = `${Math.round(Number(input.value) * 100)}%`; });
       body.push(h('label', { class: 'row volume-row' }, h('span', {}, label), input, value));
+    }
+    {
+      const input = h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(Save.settings.motion), 'aria-label': 'Hareket hassasiyeti' });
+      const value = h('output', {}, `${Math.round(Save.settings.motion * 100)}%`);
+      input.addEventListener('input', () => { Save.setSetting('motion', Number(input.value)); value.textContent = `${Math.round(Number(input.value) * 100)}%`; });
+      body.push(h('label', { class: 'row volume-row' }, h('span', {}, 'Hareket hassasiyeti'), input, value));
+      body.push(h('p', { class: 'hint' }, 'Gemi içindeki yalpa ve kamera sallantısı. %0: kapalı (baş dönmesine karşı).'));
     }
     if (fullscreenSupported()) body.push(toggle('Tam ekran', isFullscreen, (v) => void setFullscreen(v)));
     if (!Save.persistent) body.push(h('p', { class: 'hint' }, '⚠ Tarayıcı yerel kayda izin vermiyor; ilerleme kaydedilmeyecek.'));

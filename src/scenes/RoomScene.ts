@@ -6,6 +6,8 @@ import { isTouchDevice } from '../core/quality';
 import { GameScene, type SceneContext } from '../core/scene';
 import { clamp, wrapPi } from '../game/dp/sim';
 import { Joystick } from '../game/joystick';
+import { swayDeg } from '../game/shipLife';
+import { Save } from '../core/save';
 import '../ui/cabin.css';
 import { h, type UI } from '../ui/ui';
 import { Captain } from '../world/captain';
@@ -42,6 +44,17 @@ export abstract class RoomScene extends GameScene {
   protected sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
   private hemi = new THREE.HemisphereLight(0xfff4e4, 0x6a4a3a, 1.1);
   private lamp = new THREE.PointLight(0xffc98a, 5, 9, 1.6);
+  /** Tavandan sarkan, yalpayla sallanan lamba (ışık ampulü izler) */
+  private pendant = new THREE.Group();
+  private bulb = new THREE.Object3D();
+  /** Yalpa genliği (derece, hava durumuna göre alt sınıf ayarlar) ve ek ekran eğimi (rad) */
+  protected swayAmp = 0.55;
+  protected extraRoll = 0;
+  private swayRoll = 0;
+  private swayPitch = 0;
+  private lampSwing = 0;
+  private lampVel = 0;
+  private swayT = 0;
   protected touch = isTouchDevice();
   private canvas!: HTMLCanvasElement;
   private shadowsOn = false;
@@ -120,7 +133,8 @@ export abstract class RoomScene extends GameScene {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.radius = 4;
-    s.add(this.hemi, this.sun, this.sun.target, this.lamp, this.captain.group);
+    this.buildPendant();
+    s.add(this.hemi, this.sun, this.sun.target, this.lamp, this.captain.group, this.pendant);
     this.bindInput();
   }
 
@@ -148,6 +162,7 @@ export abstract class RoomScene extends GameScene {
     sc.far = 24;
     sc.updateProjectionMatrix();
     this.lamp.position.set(0, 2.3, 0.2);
+    this.pendant.position.set(0.35, room.h, 0.55);
     this.lamp.distance = ext * 1.6;
     this.near = null;
     this.nearKey = '';
@@ -261,6 +276,7 @@ export abstract class RoomScene extends GameScene {
   update(dt: number, t: number): void {
     this.updateCharacter(dt);
     this.tick(dt, t);
+    this.updateSway(dt);
     this.updateCamera(dt);
     const cx = this.camera.position.x - this.focus.x;
     const cz = this.camera.position.z - this.focus.z;
@@ -352,6 +368,44 @@ export abstract class RoomScene extends GameScene {
     }
   }
 
+  /** Yuvarlak abajurlu sarkıt lamba: kordon + lathe abajur + parlayan ampul. */
+  private buildPendant(): void {
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.6 });
+    const shadeMat = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffc98a, emissiveIntensity: 1.6 });
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.62, 6), cordMat);
+    cord.position.y = -0.31;
+    const shade = new THREE.Mesh(
+      new THREE.LatheGeometry([[0.02, 0], [0.05, -0.02], [0.12, -0.09], [0.19, -0.17], [0.2, -0.19]].map(([x, y]) => new THREE.Vector2(x, y)), 24),
+      shadeMat,
+    );
+    shade.position.y = -0.6;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 10), bulbMat);
+    bulb.position.y = -0.74;
+    this.bulb.position.y = -0.78;
+    this.pendant.name = 'pendant-lamp';
+    this.pendant.add(cord, shade, bulb, this.bulb);
+    for (const m of [cord, shade, bulb]) m.castShadow = false;
+  }
+
+  /** Yalpa: kamera hafifçe yuvarlanır, lamba sarkaç gibi gecikmeli sallanır. */
+  private updateSway(dt: number): void {
+    this.swayT += dt;
+    const motion = Save.settings.motion;
+    const { roll, pitch } = swayDeg(this.swayT, this.swayAmp);
+    const k = 1 - Math.exp(-dt * 3);
+    this.swayRoll += ((roll * motion * 0.8 * Math.PI) / 180 - this.swayRoll) * k;
+    this.swayPitch += ((pitch * motion * 0.8 * Math.PI) / 180 - this.swayPitch) * k;
+    // sarkaç: geminin eğimine göre zorlanır (hassasiyet 0 olsa da lamba sallanır)
+    const force = (-roll * Math.PI) / 180 * 2.2;
+    this.lampVel += (-9 * (this.lampSwing - force) - 0.8 * this.lampVel) * dt;
+    this.lampSwing += this.lampVel * dt;
+    this.pendant.rotation.z = this.lampSwing;
+    this.pendant.rotation.x = (pitch * Math.PI) / 180 * 1.5;
+    this.pendant.updateMatrixWorld();
+    this.bulb.getWorldPosition(this.lamp.position);
+  }
+
   protected updateCamera(dt: number): void {
     // hedef: karakter, oda merkezine hafif çekilmiş (oda bağlamı görünsün)
     const tx = this.pos.x * 0.75;
@@ -368,6 +422,8 @@ export abstract class RoomScene extends GameScene {
       this.focus.z + Math.cos(this.el) * Math.sin(this.az) * d,
     );
     cam.lookAt(this.focus);
+    cam.rotateZ(this.swayRoll + this.extraRoll);
+    cam.rotateX(this.swayPitch);
   }
 
   // ---------------------------------------------------------------- motor kancaları
@@ -411,6 +467,7 @@ export abstract class RoomScene extends GameScene {
     window.clearTimeout(this.sayTimer);
     this.joy.dispose();
     this.hudEl.remove();
+    disposeObject(this.pendant);
     this.captain.dispose();
     super.dispose();
   }

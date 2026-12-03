@@ -10,6 +10,8 @@ export interface Settings {
   musicVolume: number; // 0..1
   sfxVolume: number; // 0..1
   vibration: boolean;
+  /** Yalpa/kamera hareketi hassasiyeti 0..1 (0: kapalı) */
+  motion: number;
 }
 
 export interface Achievement {
@@ -48,6 +50,8 @@ export interface SessionData {
   clock: number;
   /** Rastgele yamukluk tohumu (D1). */
   seed: number;
+  /** Nöbette DP'nin ihmal edildiği süre (sn, E5) */
+  neglect?: number;
 }
 /** Kuzenler sohbet geçmişi (telefon ve DP mesajları). */
 export interface ChatEntry {
@@ -69,7 +73,7 @@ export interface SaveData {
   daily: DailyData;
   session: SessionData | null;
   chat: ChatEntry[];
-  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean; chatRecent: string[]; chatSeen: number; feedLikes: string[] };
+  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean; chatRecent: string[]; chatSeen: number; feedLikes: string[]; dialogsSeen: string[] };
 }
 
 const KEY = 'captain-yamuk:save';
@@ -78,14 +82,14 @@ const VERSION = 1;
 function defaults(): SaveData {
   return {
     v: VERSION,
-    settings: { quality: 'auto', showFps: false, musicVolume: 0.7, sfxVolume: 0.9, vibration: true },
+    settings: { quality: 'auto', showFps: false, musicVolume: 0.7, sfxVolume: 0.9, vibration: true, motion: 0.6 },
     progress: { xp: 0 },
     achievements: {},
     stats: {},
     daily: freshDaily(),
     session: null,
     chat: [],
-    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false, chatRecent: [], chatSeen: 0, feedLikes: [] },
+    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false, chatRecent: [], chatSeen: 0, feedLikes: [], dialogsSeen: [] },
   };
 }
 
@@ -100,7 +104,7 @@ function sanitize(raw: unknown): SaveData {
   if (s.quality === 'auto' || s.quality === 'low' || s.quality === 'medium' || s.quality === 'high') d.settings.quality = s.quality;
   if (typeof s.showFps === 'boolean') d.settings.showFps = s.showFps;
   if (typeof s.vibration === 'boolean') d.settings.vibration = s.vibration;
-  for (const k of ['musicVolume', 'sfxVolume'] as const) {
+  for (const k of ['musicVolume', 'sfxVolume', 'motion'] as const) {
     const v = s[k];
     if (typeof v === 'number' && Number.isFinite(v)) d.settings[k] = Math.min(1, Math.max(0, v));
   }
@@ -121,6 +125,7 @@ function sanitize(raw: unknown): SaveData {
     if (typeof raw.meta.dailyCollapsed === 'boolean') d.meta.dailyCollapsed = raw.meta.dailyCollapsed;
     if (typeof raw.meta.dpTutorial === 'boolean') d.meta.dpTutorial = raw.meta.dpTutorial;
     if (typeof raw.meta.chatSeen === 'number' && Number.isFinite(raw.meta.chatSeen)) d.meta.chatSeen = raw.meta.chatSeen;
+    if (Array.isArray(raw.meta.dialogsSeen)) d.meta.dialogsSeen = raw.meta.dialogsSeen.filter((x): x is string => typeof x === 'string' && x.length < 30).slice(-60);
     if (Array.isArray(raw.meta.feedLikes)) d.meta.feedLikes = raw.meta.feedLikes.filter((x): x is string => typeof x === 'string' && x.length < 12).slice(0, 50);
     if (Array.isArray(raw.meta.chatRecent)) d.meta.chatRecent = raw.meta.chatRecent.filter((x): x is string => typeof x === 'string' && x.length < 40).slice(-60);
   }
@@ -170,6 +175,7 @@ function sanitizeSession(raw: unknown): SessionData | null {
     visited,
     clock: fin(raw.clock) ? ((raw.clock % 1440) + 1440) % 1440 : 8 * 60,
     seed: fin(raw.seed) ? Math.floor(raw.seed) >>> 0 : 1,
+    neglect: fin(raw.neglect) ? Math.max(0, Math.min(3600, raw.neglect)) : 0,
   };
 }
 

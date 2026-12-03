@@ -98,8 +98,12 @@ export class DPScene extends GameScene {
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
 
-  constructor(private ui: UI) {
+  /** Nöbette DP ihmal edildiyse gemi kaymış başlar (m, derece). */
+  private drift: { m: number; deg: number } | null;
+
+  constructor(private ui: UI, drift?: { m: number; deg: number }) {
     super();
+    this.drift = drift && drift.m > 0.5 ? { m: Math.min(28, drift.m), deg: Math.min(14, drift.deg) } : null;
     this.sim = new DPSim(baselineEnv());
     // hedef heading: rüzgâra kabaca karşı, 5°'lik adımlara yuvarlanmış (pusulada okunaklı)
     const into = Math.atan2(-Math.sin(this.sim.env.windDir), -Math.cos(this.sim.env.windDir));
@@ -107,6 +111,12 @@ export class DPScene extends GameScene {
     this.sim.target.yaw = yaw;
     this.sim.yaw = yaw;
     this.az = -yaw + 2.3; // kamera gemiye göre sancak-kıç omuzluğunda
+    if (this.drift) {
+      const a = Math.random() * Math.PI * 2;
+      this.sim.x += Math.cos(a) * this.drift.m;
+      this.sim.z += Math.sin(a) * this.drift.m;
+      this.sim.yaw += (Math.random() < 0.5 ? -1 : 1) * this.drift.deg * DEG;
+    }
     this.director = new EventDirector(this.sim, {
       onStart: (e) => this.onEventStart(e),
       onEnd: (e, msg) => {
@@ -171,7 +181,8 @@ export class DPScene extends GameScene {
     this.careerStart = levelInfo(Save.get().progress.xp);
     this.state = 'run';
     this.controls.enabled = true;
-    this.view.notice('Vardiya başladı. Oto DP devrede.', 'ok');
+    if (this.drift) this.view.notice(`Sen yokken gemi ${Math.round(this.drift.m)} m sürüklendi, heading ${Math.round(this.drift.deg)}° kaydı!`, 'warn', 4000);
+    else this.view.notice('Vardiya başladı. Oto DP devrede.', 'ok');
     // İlk kullanım eğitimi: her kontrol bir kez kullanılınca ipucu kalkar, tercih kaydedilir.
     if (this.touch && !Save.get().meta.dpTutorial) {
       const left = new Set<'move' | 'turn'>(['move', 'turn']);

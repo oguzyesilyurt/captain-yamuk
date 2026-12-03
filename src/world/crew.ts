@@ -53,6 +53,11 @@ export class CrewPatrol {
       ? x<c.x0-.22 || x>c.x1+.22 || z<c.z0-.22 || z>c.z1+.22
       : Math.hypot(x-c.x,z-c.z)>c.r+.22));
   }
+  /** Sohbet süresince kişi durur ve kaptana bakar. */
+  hold(name: string, on: boolean): void {
+    const p = this.people.find((x) => x.name === name);
+    if (p) p.wait = on ? 1e9 : 1.5;
+  }
   talk(name: string): string {
     const p=this.people.find(p=>p.name===name)!;
     p.wait=5;

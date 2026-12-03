@@ -10,6 +10,13 @@
 .hn-card p b { color: #ffd08a; }
 .hn-card p b.clean { color: #7fe0a8; }
 .hn-card { max-width: 300px; } /* üst ortadaki konuşma balonuna yer bırakır */
+.hn-clock { display: flex; align-items: center; gap: 5px; font-size: 10.5px !important; white-space: nowrap; color: #d7e9f6; }
+.hn-clock b { font-size: 12px; color: #fff !important; font-variant-numeric: tabular-nums; }
+.hn-watch { font-size: 9px; font-weight: 900; letter-spacing: 0.5px; padding: 1px 6px; border-radius: 999px; }
+.hn-watch.on { background: #e2472f; color: #fff; }
+.hn-watch.off { background: #2e9a63; color: #fff; }
+.hn-drift { font-size: 10.5px !important; font-weight: 900; color: #ffb3a6 !important; animation: hn-blink 1.4s steps(2) infinite; }
+@keyframes hn-blink { 50% { opacity: 0.5; } }
 .hn-card .hn-routes { font-size: 10px; color: #b8d9ed; }
 
 /* Radar düğmesi: çevresindeki halka bekleme süresini gösterir */
@@ -118,3 +125,29 @@
 @keyframes al-out { to { opacity: 0; transform: scale(0.92); } }
 
 .aligning .cb-emote, .aligning .hn-radar, .aligning .cb-keys { display: none; }
+
+/* Mürettebat sohbeti */
+.dl-panel {
+  position: absolute; left: 50%; bottom: calc(var(--pad-b) + 8px); transform: translateX(-50%); z-index: 7;
+  width: min(540px, calc(100% - var(--pad-l) - var(--pad-r) - 24px)); pointer-events: auto;
+  padding: 10px 14px 12px; border-radius: 18px; color: #f8f4e9;
+  background: rgba(14, 26, 42, 0.92); box-shadow: 0 10px 28px rgba(0, 10, 25, 0.45);
+  animation: dl-in 0.3s var(--ease-out) both;
+}
+.dl-head { display: flex; align-items: center; gap: 7px; }
+.dl-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; background: #347d92; }
+.dl-who { font-size: 13px; font-weight: 900; color: #ffd08a; }
+.dl-text { margin: 6px 0 8px; font-size: 14px; font-weight: 700; line-height: 1.35; min-height: 2.7em; }
+.dl-text.in { animation: dl-text 0.25s ease both; }
+.dl-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.dl-choice { flex: 1 1 140px; min-height: 44px; font-size: 13px; padding: 6px 12px; text-align: left; justify-content: flex-start; }
+.dl-next { min-height: 44px; min-width: 110px; }
+.cb-hud.talking .joy, .cb-hud.talking .cb-act, .cb-hud.talking .cb-emote, .cb-hud.talking .hn-radar,
+.cb-hud.talking .ph-btn, .cb-hud.talking .cb-keys, .cb-hud.talking .cb-say { visibility: hidden; }
+@media (max-height: 460px) {
+  .dl-panel { padding: 7px 12px 9px; width: min(520px, calc(100% - var(--pad-l) - var(--pad-r) - 24px)); }
+  .dl-text { font-size: 13px; margin: 4px 0 6px; min-height: 0; }
+  .dl-choice { flex-basis: 120px; font-size: 12px; }
+}
+@keyframes dl-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+@keyframes dl-text { from { opacity: 0; transform: translateY(4px); } }

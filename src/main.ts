@@ -84,7 +84,8 @@ ui.nav = {
   shift: () => {
     const current = engine.scenes.current;
     if (current && 'captureProgress' in current) interiorProgress = (current as import('./scenes/HuntScene').HuntScene).captureProgress();
-    void ui.transition(() => engine.scenes.load(() => import('./scenes/DPScene').then((m) => new m.DPScene(ui))));
+    const drift = interiorProgress?.drift;
+    void ui.transition(() => engine.scenes.load(() => import('./scenes/DPScene').then((m) => new m.DPScene(ui, drift))));
   },
   bridge: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => {
     const scene = new m.HuntScene(ui, 'bridge', interiorProgress?.sceneId ?? 'hunt');
