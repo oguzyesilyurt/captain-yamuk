@@ -163,6 +163,7 @@ export abstract class RoomScene extends GameScene {
     sc.updateProjectionMatrix();
     this.lamp.position.set(0, 2.3, 0.2);
     this.pendant.position.set(0.35, room.h, 0.55);
+    this.pendant.visible = !room.outdoor;
     this.lamp.distance = ext * 1.6;
     this.near = null;
     this.nearKey = '';

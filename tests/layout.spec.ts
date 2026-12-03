@@ -139,6 +139,7 @@ const SHOTS = 'artifacts/layout';
 
 async function setup(context: BrowserContext, insets: Insets) {
   const page = await context.newPage();
+  await page.addInitScript(() => ((window as any).__noPatrol = true));
   await page.addInitScript((I) => {
     // iOS çentik/ev çubuğu; env(safe-area-inset-*) yerine aynı CSS değişkenleri.
     const css = `:root{--sat:${I.t}px!important;--sar:${I.r}px!important;--sab:${I.b}px!important;--sal:${I.l}px!important}`;
@@ -290,6 +291,23 @@ for (const s of sizes) {
       await check('dp-report');
       await click('Köprüüstüne dön');
       await expect(page.locator('.cb-hud')).toHaveAttribute('data-room', 'bridge');
+      // Transit: köprüüstü dümeninden seyir, sonra yanan tekne mayday'i
+      await page.evaluate(() => {
+        const sc = (window as any).__hunt.scene;
+        const h = sc.interactables().find((i: any) => i.id === 'helm');
+        sc.pos.set(h.x, h.z);
+        sc.vel.set(0, 0);
+      });
+      await expect(page.locator('.cb-act')).toContainText('Seyir');
+      await page.locator('.cb-act').click();
+      await expect(page.locator('.tr-hud')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.veil')).toBeHidden();
+      await page.evaluate(() => { const sc = (window as any).__transit.scene; sc.eventAt = Infinity; document.querySelectorAll('.toast').forEach((t) => t.remove()); });
+      await check('transit');
+      await page.evaluate(() => { (window as any).__transit.scene.eventAt = 0; });
+      await expect(page.locator('.tr-radio')).toContainText('MAYDAY');
+      await page.waitForTimeout(500);
+      await check('transit-mayday');
       await toMenu();
 
       // TikTuk: brifing, sürüş + mesajlar, sinematik, rapor.

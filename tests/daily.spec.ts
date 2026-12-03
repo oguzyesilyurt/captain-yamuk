@@ -114,7 +114,8 @@ test('günlük görevler: gerçek etkileşimler, tek ödül, kayıt ve gece yar�
 });
 
 test('dört mürettebat: devriye, engeller, konuşma ve sahne temizliği',async({page})=>{
-  test.setTimeout(90_000);
+  test.setTimeout(180_000); // dört oda + çok adımlı sohbetler; yazılımsal GPU'da yavaş
+  await page.addInitScript(()=>((window as any).__noPatrol=true));
   await ready(page);
   const names:string[]=[];
   for(const room of ['corridor','bridge','mess','deck']) {

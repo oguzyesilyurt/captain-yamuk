@@ -45,5 +45,5 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] G4. "Asrın Ulaşım Planlamacısı" açıklaması hikâyeye göre güncellenir.
 
 ## H) Son
-- [ ] H1. SPEC §16 çözünürlüklerinde Playwright testleri + ekran görüntüleri; joystick bırakma, kayıt/devam, yatay zorunluluğu testleri.
-- [ ] H2. Commit + push, Pages deploy takibi, canlı URL; docs/TASK15-REPORT.md (yapılan/eksik).
+- [x] H1. SPEC §16 çözünürlüklerinde Playwright testleri + ekran görüntüleri; joystick bırakma, kayıt/devam, yatay zorunluluğu testleri.
+- [x] H2. Commit + push, Pages deploy takibi, canlı URL; docs/TASK15-REPORT.md (yapılan/eksik).

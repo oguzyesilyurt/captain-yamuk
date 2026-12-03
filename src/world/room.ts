@@ -143,6 +143,8 @@ export interface RoomSpec {
 export class Room {
   readonly group = new THREE.Group();
   readonly colliders: Collider[] = [];
+  /** Açık hava (güverte): tavan yok, sarkıt lamba asılmaz */
+  outdoor = false;
   readonly w: number;
   readonly d: number;
   readonly h: number;

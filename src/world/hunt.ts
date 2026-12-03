@@ -721,6 +721,7 @@ class DeckRoom extends AreaRoom {
   protected get areaId(): RoomId { return 'deck'; }
   constructor() {
     super({ w:4.5,d:3.5,floor:floorTexture });
+    this.outdoor = true;
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(70,70), new THREE.MeshStandardMaterial({ color: '#307f9a', roughness: .36, metalness: .15 }));
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -.65;
