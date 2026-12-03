@@ -8,8 +8,8 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] A3. FPS: tüm sahnelerde renderer.info ile draw call/üçgen ölçümü. TikTuk'ta statik geometri birleştirme, trafik/ağaç InstancedMesh, LOD, araç çevresinde küçük gölge frustumu, döngüde nesne oluşturmama. "Yüksek" kalite: pixelRatio min(dpr,2), antialias, dinamik çözünürlük yüksek kaliteyi ezmesin. Hedef: orta segment telefonda 50+ FPS.
 - [x] A4. Yürüyüş: hıza bağlı adım uzunluğu, ayak kayması yok, animasyon gerçek hızla senkron, daha sakin yürüme hızı.
 - [x] A5. Kayıt: kaldığı yerden devam (sahne, konum, saat, görevler, mesajlar). Menüde "Devam Et". Cihaz başına save, backend yok. _(Not: DP/TikTuk ortasında çıkılırsa gemideki son konuma — köprüüstü — dönülür. Saat alanı E3 ile dolacak.)_
-- [ ] A6. Yatay ekran zorunluluğu: Android'de fullscreen + screen.orientation.lock; iOS'ta dikeyken tam ekran "telefonu yan çevir" katmanı.
-- [ ] A7. PWA ikonu: yamuk can simidi + içinde küçük dümen; tüm boyutlar, maskable, apple-touch-icon.
+- [x] A6. Yatay ekran zorunluluğu: Android'de fullscreen + screen.orientation.lock; iOS'ta dikeyken tam ekran "telefonu yan çevir" katmanı.
+- [x] A7. PWA ikonu: yamuk can simidi + içinde küçük dümen; tüm boyutlar, maskable, apple-touch-icon.
 
 ## B) Kuzenler grubu
 - [ ] B1. "Aile grubu" → "Kuzenler" her yerde. Göndericiler: Belemir, Berke, Oktay, Gürcan, Aslı, Oğuz, Almira. "Kızım/oğlum" hitapları kalkar.
