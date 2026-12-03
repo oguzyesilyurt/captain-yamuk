@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LOT, PAVE_X1, ROAD_HW } from './route';
 
-/** TikTak haritası için prosedürel canvas dokuları. */
+/** TikTuk haritası için prosedürel canvas dokuları. */
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');

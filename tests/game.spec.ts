@@ -92,7 +92,7 @@ for (const [width, height] of sizes) {
     for (const [label, selector, name] of [
       ['Kaptanın Kabini', '.cb-hud', 'cabin'],
       ['Yamukluk Avı', '.cb-hud', 'hunt'],
-      ['TikTak Macerası', '.tk-hud', 'tiktak'],
+      ['TikTuk Macerası', '.tk-hud', 'tiktak'],
     ]) {
       await page.getByRole('button', { name: label, exact: true }).click();
       await expect(page.locator(selector)).toBeVisible();
@@ -201,11 +201,11 @@ test('Pages alt dizini, manifest, service worker ve çevrimdışı sahneler', as
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#splash')).toHaveCount(0);
-  for (const label of ['Vardiyaya Başla', 'Kaptanın Kabini', 'Yamukluk Avı', 'TikTak Macerası']) {
+  for (const label of ['Vardiyaya Başla', 'Kaptanın Kabini', 'Yamukluk Avı', 'TikTuk Macerası']) {
     await page.getByRole('button', { name: label, exact: true }).click();
     await expect(page.getByRole('button', { name: 'Duraklat', exact: true })).toBeVisible();
     await expect(page.locator('.veil')).toBeHidden();
-    if (label === 'TikTak Macerası') await page.getByRole('button', { name: 'Kontağı çevir', exact: true }).click();
+    if (label === 'TikTuk Macerası') await page.getByRole('button', { name: 'Kontağı çevir', exact: true }).click();
     if (label === 'Vardiyaya Başla') await expect(page.locator('.cb-hud')).toHaveAttribute('data-room', 'cabin');
     await backToMenu(page);
   }

@@ -347,7 +347,7 @@ function airport(group: THREE.Group, quality: number): void {
   const uv = rw.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * (1100 / 60));
   bucket.add('runway', rw, mat(-745, G + 0.06, 0));
-  // otopark kioskü (TikTak)
+  // otopark kioskü (TikTuk)
   const kx = -507;
   bucket.add('white', slab(roundedRect(5, 9, 1.4), G, 3.1, 0.3), mat(kx, 0, 0));
   bucket.add('orange', slab(roundedRect(7.5, 12, 2), G + 3.1, 0.55, 0.25), mat(kx + 0.8, 0, 0));
@@ -385,7 +385,7 @@ function airport(group: THREE.Group, quality: number): void {
     group.add(m);
   };
   banner('HAVALİMANI', 'Gelen yolcu · Giden umut', 34, 6.4, tx + 20.2, G + 8.4, 0, Math.PI / 2);
-  banner('TikTak', 'Kiralık araç · Dakika işliyor', 9, 1.7, kx + 4.6, G + 4.6, 0, Math.PI / 2, '#ffffff');
+  banner('TikTuk', 'Kiralık araç · Dakika işliyor', 9, 1.7, kx + 4.6, G + 4.6, 0, Math.PI / 2, '#ffffff');
 
   // park halindeki uçak
   const parked = planeModel();

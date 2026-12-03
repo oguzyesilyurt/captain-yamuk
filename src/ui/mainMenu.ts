@@ -49,7 +49,7 @@ export class MainMenu {
     return [
       ...resume,
       { id: 'shift', label: 'Vardiyaya Başla', sub: resume.length ? 'Baştan, kabinden' : 'Kabinden köprüüstüne', icon: 'shift', primary: !resume.length, action: () => this.ui.nav?.cabin() },
-      { id: 'tiktak', label: 'TikTak Macerası', sub: 'Köprüden geç, geri dön', icon: 'car', action: () => this.ui.nav?.tiktak() },
+      { id: 'tiktak', label: 'TikTuk Macerası', sub: 'Köprüden geç, geri dön', icon: 'car', action: () => this.ui.nav?.tiktak() },
       { id: 'hunt', label: 'Yamukluk Avı', sub: 'Eğri ne varsa düzelt', icon: 'hunt', action: () => this.ui.nav?.hunt() },
       { id: 'cabin', label: 'Kaptanın Kabini', sub: 'Kişisel karargâh', icon: 'cabin', action: () => this.ui.nav?.cabin() },
       { id: 'achievements', label: 'Başarılar', sub: 'Kupa rafı', icon: 'trophy', action: () => this.ui.openAchievements() },

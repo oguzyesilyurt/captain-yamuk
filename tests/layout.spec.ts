@@ -292,8 +292,8 @@ for (const s of sizes) {
       await expect(page.locator('.cb-hud')).toHaveAttribute('data-room', 'bridge');
       await toMenu();
 
-      // TikTak: brifing, sürüş + mesajlar, sinematik, rapor.
-      await click('TikTak Macerası');
+      // TikTuk: brifing, sürüş + mesajlar, sinematik, rapor.
+      await click('TikTuk Macerası');
       await expect(page.getByRole('button', { name: 'Kontağı çevir' })).toBeVisible();
       await expect(page.locator('.veil')).toBeHidden();
       await check('tiktak-briefing');
@@ -308,7 +308,16 @@ for (const s of sizes) {
       await check('tiktak');
       await page.evaluate(() => (window as any).__tk.scene.view.cinematic(true, 'Köprü', 'Gişelere yaklaşıyorsun'));
       await check('tiktak-cinematic');
-      await page.evaluate(() => { const sc = (window as any).__tk.scene; sc.view.cinematic(false); sc.finish(); });
+      // Hizmet alanı dışı: uygulama uyarısı + sinirli kaptan + Kuzenler + replik
+      await page.evaluate(() => { const sc = (window as any).__tk.scene; sc.view.cinematic(false); sc.phys.v = 0; sc.homeLeft = 300; sc.enterZone(); });
+      await expect.poll(() => page.evaluate(() => (window as any).__tk.scene.zone?.phase), { timeout: 8000 }).toBe('rant');
+      await page.evaluate(() => { const sc = (window as any).__tk.scene; sc.zone.next = 0; sc.zone.t = 5; });
+      await expect(page.locator('.tk-rant')).toBeVisible();
+      await page.waitForTimeout(700);
+      await check('tiktak-zone');
+      await page.locator('.tk-zone .btn.ghost').click();
+      await expect(page.locator('.tk-zone')).toHaveCount(0);
+      await page.evaluate(() => { const sc = (window as any).__tk.scene; sc.finish(); });
       await expect(page.getByRole('button', { name: 'Yine kirala' })).toBeVisible();
       await check('tiktak-report');
     }

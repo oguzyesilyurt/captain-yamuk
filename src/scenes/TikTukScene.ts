@@ -4,20 +4,21 @@ import { isTouchDevice } from '../core/quality';
 import { Save } from '../core/save';
 import { cousinMessage, type Topic } from '../game/cousins/cousins';
 import { GameScene, type SceneContext } from '../core/scene';
-import { levelInfo, unlockAchievement, type AchievementDef, type AchievementId, type LevelInfo } from '../game/career';
+import { ACHIEVEMENTS, levelInfo, unlockAchievement, type AchievementDef, type AchievementId, type LevelInfo } from '../game/career';
 import { CarAudio } from '../game/tiktak/audio';
 import { CarPhysics, DriveControls } from '../game/tiktak/drive';
 import { Traffic, type PlayerState } from '../game/tiktak/traffic';
 import { vibrate } from '../platform/device';
 import '../ui/tiktak.css';
-import { TikTakHud, fmtTL, type TkMark } from '../ui/tiktakHud';
+import { TikTukHud, fmtTL, type TkMark } from '../ui/tiktakHud';
 import type { UI } from '../ui/ui';
+import { Captain } from '../world/captain';
 import { mat } from '../world/geo';
 import { Sea } from '../world/sea';
 import { createSky, dayAtmosphere, type Atmosphere } from '../world/sky';
 import { PlayerCar, trafficGeometry } from '../world/tiktak/car';
-import { TikTakWorld, type VehicleSet } from '../world/tiktak/map';
-import { BRIDGE_HALF, LOT, ROAD_HW, START, TOLL_X, deckY, inLot, type Projection } from '../world/tiktak/route';
+import { TikTukWorld, type VehicleSet } from '../world/tiktak/map';
+import { BRIDGE_HALF, HOME, LOT, ROAD_HW, START, TOLL_X, ZONE_X, deckY, inLot, type Projection } from '../world/tiktak/route';
 
 // Mizahi oyun içi ücretler (gerçek tarife değildir)
 const RENT_OPEN = 89.9;
@@ -26,6 +27,15 @@ const RENT_PER_KM = 3.45;
 const TOLL_FEE = 147.5;
 const BUMP_FEE = 75;
 const RETURN_BOX = { x0: -486, x1: -472, z0: -3.4, z1: 3.4 };
+
+const RANTS = [
+  'EVİM ŞURADA! ŞU ÇATI! GÖRÜYOR MUSUN?!',
+  'Hizmet alanı ne demek? Ben de hizmet istiyorum!',
+  '300 metre! Yürüsem iki dakika!',
+  'Telefonu mu atayım, arabayı mı?',
+  'Köprü parasını ikinci kez mi vereceğim şimdi?!',
+  'Bu haritayı çizenle bir konuşacağım…',
+];
 
 const MOCK_TOPIC: Record<number, Topic> = { 20: 'tk1', 40: 'tk2', 60: 'tk3', 80: 'tk4', 100: 'tk5' };
 
@@ -40,7 +50,7 @@ interface Milestone {
 interface Cine {
   t: number;
   dur: number;
-  kind: 'out' | 'back';
+  kind: 'out' | 'back' | 'zone';
 }
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -49,8 +59,8 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** TikTak Macerası: havalimanından kiralık araçla köprüye gidip geri dönme. */
-export class TikTakScene extends GameScene {
+/** TikTuk Macerası: havalimanından kiralık araçla köprüye gidip geri dönme. */
+export class TikTukScene extends GameScene {
   readonly id = 'tiktak';
   override readonly requiresLandscape = true;
   readonly camera = new THREE.PerspectiveCamera(46, 1, 0.5, 3200);
@@ -59,13 +69,13 @@ export class TikTakScene extends GameScene {
   private sea = new Sea(this.atm, false);
   private sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
   private hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a6a3a, 1.0);
-  private world!: TikTakWorld;
+  private world!: TikTukWorld;
   private traffic!: Traffic;
   private car = new PlayerCar();
   private phys = new CarPhysics();
   private controls = new DriveControls();
   private audio = new CarAudio();
-  private view!: TikTakHud;
+  private view!: TikTukHud;
   private touch = isTouchDevice();
   private state: State = 'brief';
 
@@ -79,6 +89,11 @@ export class TikTakScene extends GameScene {
   private objective = 'Otoparktan çık, otoyola katıl';
   private finalLeg = false;
   private returnMarker!: THREE.Mesh;
+  /** hizmet alanı sahnesi: araç durur, kaptan iner ve sinirlenir */
+  zone: { t: number; phase: 'stop' | 'rant' | 'back'; rant: number; next: number } | null = null;
+  zoneDone = false;
+  homeLeft = Infinity;
+  private angry: Captain | null = null;
 
   // sayaçlar
   private time = 0;
@@ -142,7 +157,7 @@ export class TikTakScene extends GameScene {
     this.sea.setAmplitude(0.7);
     this.scene.add(this.sea.mesh);
 
-    this.world = new TikTakWorld(q as 0 | 1 | 2);
+    this.world = new TikTukWorld(q as 0 | 1 | 2);
     this.scene.add(this.world.group);
     this.traffic = new Traffic(this.world.track, [12, 20, 28][q]);
     for (const m of this.traffic.meshes) this.scene.add(m);
@@ -173,12 +188,13 @@ export class TikTakScene extends GameScene {
       { f: 0, icon: '🅿', label: 'Kiralama' },
       { f: f(this.sAt('toll1')), icon: '🎫', label: 'Gişe' },
       { f: f(this.sAt('bridge1mid')), icon: '🌉', label: 'Köprü' },
-      { f: f(this.sAt('uturn')), icon: '↩', label: 'Dönüş' },
+      { f: f(this.sAt('uturn')), icon: '⛔', label: 'Hizmet alanı sonu (ev 300 m ötede)' },
       { f: f(this.sAt('bridge2mid')), icon: '🌉', label: 'Köprü (yine)' },
       { f: f(this.sAt('toll2')), icon: '🎫', label: 'Gişe (yine)' },
       { f: 1, icon: '🏁', label: 'İade' },
     ];
-    this.view = new TikTakHud(this.ui.root, this.controls.el, marks);
+    this.view = new TikTukHud(this.ui.root, this.controls.el, marks);
+    this.view.buildMap(track.x, track.z, ZONE_X, HOME, 118);
     if (!this.touch) this.view.el.classList.add('desk');
     this.controls.onHorn = () => this.honk();
     this.view.showBriefing(this.touch, () => this.begin());
@@ -212,20 +228,15 @@ export class TikTakScene extends GameScene {
     ms(this.sAt('toll1'), () => this.payToll('tk-toll'));
     ms(this.sAt('bridge1in') - 40, () => {
       this.startCine('out');
-      this.setObjective('Karşı yakaya geç');
+      this.setObjective('Karşı yakaya geç: ev orada!');
       this.addMock(10);
     });
     ms(this.sAt('bridge1out'), () => {
-      this.setObjective('Dönüş yoluna gir');
-      this.view.notice('Karşı yakaya ulaştın! Şimdi… geri dön.', 'ok', 2600);
+      this.setObjective('Eve sür! Haritadaki 🏠');
+      this.view.notice('Karşı yakadasın! Ev çok yakın…', 'ok', 2600);
       this.family('tk-cross', false);
     });
-    ms(this.sAt('uturn'), () => {
-      this.setObjective('Geri dön: yine köprü');
-      this.view.notice('Dönüş yolu! Görev %50 tamamlandı… sanırım.', 'ok', 2600);
-      this.family('tk-uturn', true);
-      this.addMock(12);
-    });
+    ms(this.sAt('uturn') - 12, () => this.enterZone());
     ms(this.sAt('bridge2in') - 30, () => {
       this.startCine('back');
       this.addMock(8);
@@ -305,9 +316,86 @@ export class TikTakScene extends GameScene {
 
   private startCine(kind: 'out' | 'back'): void {
     this.cine = { t: 0, dur: kind === 'out' ? 7 : 4.6, kind };
-    if (kind === 'out') this.view.cinematic(true, 'ASMA KÖPRÜ', 'Karşı yakaya hiçbir sebep olmadan geçiliyor');
-    else this.view.cinematic(true, 'YİNE KÖPRÜ', 'Aynı manzara · ikinci ücret');
+    if (kind === 'out') this.view.cinematic(true, 'ASMA KÖPRÜ', 'Ev karşı yakada · neredeyse vardık');
+    else this.view.cinematic(true, 'YİNE KÖPRÜ', 'Ev arkada kaldı · ikinci ücret');
     this.audio.sting();
+  }
+
+  // ------------------------------------------------------------ hizmet alanı dışı
+  /** Eve 300 m kala: uygulama park etmeye izin vermez. Araç durur, kaptan iner, sinirlenir. */
+  private enterZone(): void {
+    if (this.zone || this.zoneDone) return;
+    this.zone = { t: 0, phase: 'stop', rant: 0, next: 0 };
+    this.controls.enabled = false;
+    this.controls.reset();
+    this.setObjective('Hizmet alanı dışındasın!');
+    this.audio.sting();
+    vibrate([80, 50, 80], Save.settings.vibration);
+    this.view.notice('TikTuk: Bu bölgede park edilemez!', 'warn', 2600);
+    this.family('tk-zone', true);
+    this.addMock(15);
+    Save.incStat('tiktakZone');
+  }
+
+  private updateZone(dt: number): void {
+    const z = this.zone;
+    if (!z) return;
+    z.t += dt;
+    const p = this.phys;
+    if (z.phase === 'stop' && (Math.abs(p.v) < 0.4 || z.t > 2.5)) {
+      p.v = 0;
+      z.phase = 'rant';
+      z.t = 0;
+      // kaptan sürücü kapısından iner (aracın solu), eve bakar
+      const cap = new Captain();
+      const lx = Math.sin(p.h), lz = -Math.cos(p.h);
+      cap.group.position.set(p.x + lx * 2.1, deckY(p.x) + 0.05, p.z + lz * 2.1);
+      cap.group.rotation.y = Math.atan2(HOME.x - cap.group.position.x, HOME.z - cap.group.position.z);
+      cap.group.name = 'angry-captain';
+      cap.group.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+      this.scene.add(cap.group);
+      this.angry = cap;
+      this.cine = { t: 0, dur: 1e9, kind: 'zone' };
+      this.view.cinematic(true, 'HİZMET ALANI DIŞI', `Eve ${Math.round(this.homeLeft / 10) * 10} metre kala`);
+      this.view.zoneAlert(() => this.leaveZone());
+      z.next = 4.4; // ilk replik, sinematik başlık söndükten sonra
+      cap.play('angry');
+      this.audio.honk();
+    }
+    if (z.phase === 'rant' && this.angry) {
+      const cap = this.angry;
+      if (!cap.busy) {
+        z.rant++;
+        // sinir → telefona bak → yine sinir
+        if (z.rant % 3 === 2) { cap.setPhone(true); cap.play('surprised'); } else { cap.setPhone(false); cap.play('angry'); }
+      }
+      z.next -= dt;
+      if (z.next <= 0) {
+        z.next = 2.6;
+        this.view.rant(`Kaptan: “${RANTS[(z.rant + Math.floor(z.t / 2.6)) % RANTS.length]}”`);
+        if (z.t > 2 && z.t < 5 && this.famCd <= 0) this.family('tk-zone', true);
+      }
+      cap.update(dt, 0);
+    }
+  }
+
+  private leaveZone(): void {
+    if (!this.zone) return;
+    this.zone = null;
+    this.zoneDone = true;
+    this.view.rant('');
+    if (this.angry) {
+      this.scene.remove(this.angry.group);
+      this.angry.dispose();
+      this.angry = null;
+    }
+    this.cine = null;
+    this.view.cinematic(false);
+    this.controls.enabled = true;
+    this.setObjective('Havalimanına dön (köprü yine ücretli)');
+    this.view.notice('Ev arkanda kaldı. Rota: havalimanı.', 'warn', 2600);
+    this.family('tk-uturn', true);
+    this.addMock(10);
   }
 
   private achieve(id: AchievementId): AchievementDef | null {
@@ -345,6 +433,7 @@ export class TikTakScene extends GameScene {
     const rent = this.rent();
     const spent = rent + this.toll + this.damage;
     const def = this.achieve('transportPlanner');
+    window.setTimeout(() => { if (this.state === 'end') this.view.familyMessage(cousinMessage('tk-end'), true); }, 1200);
     const xp = 50 + (this.bumps === 0 ? 20 : 0) + (this.time < 150 ? 20 : 0);
     Save.addXp(xp);
     Save.incStat('tiktakDone');
@@ -372,6 +461,8 @@ export class TikTakScene extends GameScene {
         before: this.careerStart,
         after: levelInfo(Save.get().progress.xp),
         bestTime: best && prevBest !== undefined,
+        homeLeft: Number.isFinite(this.homeLeft) ? this.homeLeft : 300,
+        plannerText: ACHIEVEMENTS.find((a) => a.id === 'transportPlanner')!.text,
       },
       () => this.ui.nav?.tiktak(),
       () => this.ui.nav?.menu(),
@@ -396,14 +487,21 @@ export class TikTakScene extends GameScene {
       this.time += dt;
       const px = p.x;
       const pz = p.z;
-      p.step(dt, this.controls.steer, this.controls.throttle, this.controls.brake);
+      if (this.zone) {
+        // sınırda fren; durunca kilitli kalır (fren durağanken geri vitese geçirir)
+        if (this.zone.phase === 'stop' && Math.abs(p.v) > 0.4) p.step(dt, 0, 0, 1);
+        else p.v = 0;
+      } else p.step(dt, this.controls.steer, this.controls.throttle, this.controls.brake);
       this.constrain(px, pz, dt);
+      this.homeLeft = Math.min(this.homeLeft, Math.hypot(p.x - HOME.x, p.z - HOME.z));
+      this.updateZone(dt);
       this.dist += Math.hypot(p.x - px, p.z - pz);
       this.progress();
       this.events(dt);
     } else if (this.state === 'end') {
-      // sonuç ekranında araç yavaşça durur
-      p.step(dt, 0, 0, 1);
+      // sonuç ekranında araç yavaşça durur (durunca fren geri vitese geçirmesin)
+      if (Math.abs(p.v) > 0.3) p.step(dt, 0, 0, 1);
+      else p.v = 0;
     }
 
     // trafik + çarpışma
@@ -585,6 +683,8 @@ export class TikTakScene extends GameScene {
       gear: this.phys.v < -0.2 ? 'R' : Math.abs(this.phys.v) < 0.2 ? 'N' : `D${this.audio.gear}`,
       progress: Math.max(0, this.total) / L,
       objective: this.objective,
+      x: this.phys.x,
+      z: this.phys.z,
     });
   }
 
@@ -632,7 +732,18 @@ export class TikTakScene extends GameScene {
       const cp = new THREE.Vector3();
       const cl = new THREE.Vector3();
       const split = c.kind === 'out' ? 3.4 : 0;
-      if (c.t < split) {
+      if (c.kind === 'zone') {
+        // kaptanın arkasından, eve doğru: önde sinirli kaptan, arkada konum iğnesi
+        const a = this.angry?.group.position ?? this.tmp.set(p.x, y, p.z);
+        const hx = HOME.x - a.x, hz = HOME.z - a.z;
+        const hl = Math.hypot(hx, hz) || 1;
+        const ux = hx / hl, uz = hz / hl;
+        // omuz üstü: kaptan kadrajın solunda, konum iğneli ev ufukta
+        const side = 2.3 + Math.sin(c.t * 0.3) * 0.5;
+        cp.set(a.x - ux * 5.2 - uz * side, a.y + 2.2, a.z - uz * 5.2 + ux * side);
+        cl.set(a.x + ux * 14 + uz * 1.5, a.y + 1.9, a.z + uz * 14 - ux * 1.5);
+        fov = 46;
+      } else if (c.t < split) {
         // alçak yan takip: araç kameraya doğru gelir, kuleler arkada
         const u = c.t / split;
         cp.set(p.x + fx * (16 - 9 * u) + rx * 9.5, y + 1.8 + u * 1.2, p.z + fz * (16 - 9 * u) + rz * 9.5);
@@ -692,6 +803,7 @@ export class TikTakScene extends GameScene {
     this.cleanup = [];
     this.controls.dispose();
     this.audio.dispose();
+    this.angry?.dispose();
     this.view?.dispose();
     this.world?.dispose();
     super.dispose();

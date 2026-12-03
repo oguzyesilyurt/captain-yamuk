@@ -101,7 +101,7 @@ ui.nav = {
   }))),
   cabin: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/CabinScene').then((m) => new m.CabinScene(ui)))),
   hunt: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => new m.HuntScene(ui)))),
-  tiktak: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/TikTakScene').then((m) => new m.TikTakScene(ui)))),
+  tiktak: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/TikTukScene').then((m) => new m.TikTukScene(ui)))),
 };
 
 setupPwa({

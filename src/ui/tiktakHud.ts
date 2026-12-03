@@ -14,6 +14,9 @@ export interface TkState {
   gear: string;
   progress: number;
   objective: string;
+  /** mini harita için araç konumu */
+  x?: number;
+  z?: number;
 }
 
 export interface TkMark {
@@ -37,7 +40,13 @@ export interface TkReport {
   before: LevelInfo;
   after: LevelInfo;
   bestTime: boolean;
+  /** dönüş noktasında eve kalan en kısa mesafe (m) */
+  homeLeft: number;
+  plannerText: string;
 }
+
+/** Mini harita ölçeği (m): batıda havalimanı, doğuda kaptanın evi. */
+const MAP = { x0: -525, x1: 655, z0: -62, z1: 62 };
 
 export const fmtTL = (v: number): string => `${v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
 const fmtTime = (s: number) => {
@@ -66,13 +75,14 @@ function setText(el: HTMLElement, v: string): void {
 
 const VERDICTS = [
   'Varılan yer: başladığın yer. Navigasyon gururla “Hedefe ulaştınız” dedi.',
-  'Kilometre başına mutluluk: tanımsız. Manzara güzeldi ama.',
-  'Köprüyü iki kez ödedin, karşı yakada tek bir çay bile içmedin.',
-  'Ekonomistler bu yolculuğu ders kitaplarına ekledi: “Fırsat maliyeti”.',
+  'Kilometre başına mutluluk: tanımsız. Ev, pencereden el salladı.',
+  'Köprüyü iki kez ödedin, evin kapısını uzaktan gördün.',
+  'Ekonomistler bu yolculuğu ders kitaplarına ekledi: “Hizmet alanı maliyeti”.',
+  'Uygulama “Yolculuğunuz nasıldı?” diye sordu. Cevabın sansürlendi.',
 ];
 
-/** TikTak Macerası arayüzü. Sayaçlar yalnızca değişince DOM'a yazılır. */
-export class TikTakHud {
+/** TikTuk Macerası arayüzü. Sayaçlar yalnızca değişince DOM'a yazılır. */
+export class TikTukHud {
   readonly el: HTMLElement;
   private rent = h('b', {});
   private toll = h('b', {});
@@ -94,6 +104,9 @@ export class TikTakHud {
   private cineTitle = h('b', {});
   private cineSub = h('span', {});
   private overlay: HTMLElement | null = null;
+  private mapEl: HTMLElement | null = null;
+  private mapCar = h('span', { class: 'tk-map-car' });
+  private zoneEl: HTMLElement | null = null;
   private timers = new Set<number>();
   private noticeTimer = 0;
   private lastWaste = -1;
@@ -115,7 +128,7 @@ export class TikTakHud {
       h(
         'div',
         { class: 'tk-mock' },
-        h('div', { class: 'tk-row' }, h('span', { class: 'tk-lbl' }, 'AİLENİN DALGA SEVİYESİ'), this.mockPct),
+        h('div', { class: 'tk-row' }, h('span', { class: 'tk-lbl' }, 'KUZENLERİN DALGA SEVİYESİ'), this.mockPct),
         h('div', { class: 'tk-mbar' }, this.mockBar),
         this.mockLbl,
       ),
@@ -171,6 +184,110 @@ export class TikTakHud {
     const p = Math.max(0, Math.min(1, s.progress));
     this.routeFill.style.transform = `scaleX(${p})`;
     this.routeCar.style.left = `${p * 100}%`;
+    if (this.mapEl && s.x !== undefined && s.z !== undefined) {
+      this.mapCar.style.left = `${((s.x - MAP.x0) / (MAP.x1 - MAP.x0)) * 100}%`;
+      this.mapCar.style.top = `${((s.z - MAP.z0) / (MAP.z1 - MAP.z0)) * 100}%`;
+    }
+  }
+
+  /**
+   * Mini harita: güzergâh, deniz, TikTuk hizmet alanı (yeşil) ve sınırı (kırmızı kesikli),
+   * sınırın ötesinde kaptanın evi. Bir kez çizilir; yalnızca araç noktası hareket eder.
+   */
+  buildMap(xs: Float32Array, zs: Float32Array, zoneX: number, home: { x: number; z: number }, waterHalf: number): void {
+    const W = 196, H = 62, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const c = h('canvas', { width: String(W * dpr), height: String(H * dpr), 'aria-hidden': 'true' }) as HTMLCanvasElement;
+    const g = c.getContext('2d')!;
+    g.scale(dpr, dpr);
+    const X = (x: number) => ((x - MAP.x0) / (MAP.x1 - MAP.x0)) * W;
+    const Z = (z: number) => ((z - MAP.z0) / (MAP.z1 - MAP.z0)) * H;
+    g.fillStyle = '#5f9f52';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#3f86c4';
+    g.fillRect(X(-waterHalf), 0, X(waterHalf) - X(-waterHalf), H);
+    // hizmet alanı dışı: kırmızı taramalı
+    const zx = X(zoneX);
+    g.save();
+    g.beginPath();
+    g.rect(zx, 0, W - zx, H);
+    g.clip();
+    g.fillStyle = 'rgba(160, 30, 24, 0.35)';
+    g.fillRect(zx, 0, W - zx, H);
+    g.strokeStyle = 'rgba(255, 90, 74, 0.55)';
+    g.lineWidth = 1.5;
+    for (let k = -H; k < W; k += 7) { g.beginPath(); g.moveTo(k, H); g.lineTo(k + H, 0); g.stroke(); }
+    g.restore();
+    // güzergâh
+    g.lineJoin = 'round';
+    for (const [w, col] of [[4, 'rgba(20, 30, 40, 0.65)'], [2, '#f4f1ea']] as const) {
+      g.beginPath();
+      for (let i = 0; i <= xs.length; i++) {
+        const k = i % xs.length;
+        if (i === 0) g.moveTo(X(xs[k]), Z(zs[k])); else g.lineTo(X(xs[k]), Z(zs[k]));
+      }
+      g.lineWidth = w;
+      g.strokeStyle = col;
+      g.stroke();
+    }
+    // sınır çizgisi
+    g.setLineDash([4, 3]);
+    g.strokeStyle = '#ff3b2f';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(zx, 1);
+    g.lineTo(zx, H - 1);
+    g.stroke();
+    g.setLineDash([]);
+    const ev = h('span', { class: 'tk-map-home', title: 'Ev (hizmet alanı dışında)' }, '🏠');
+    ev.style.left = `${(X(home.x) / W) * 100}%`;
+    ev.style.top = `${(Z(home.z) / H) * 100}%`;
+    const air = h('span', { class: 'tk-map-air', title: 'Havalimanı' }, '✈');
+    air.style.left = `${(X(-488) / W) * 100}%`;
+    air.style.top = '18%';
+    this.mapEl = h('div', { class: 'tk-map', role: 'img', 'aria-label': 'Harita: TikTuk hizmet alanı ve sınırı' }, c, air, ev, this.mapCar, h('small', { class: 'tk-map-lbl' }, 'TikTuk hizmet alanı'));
+    this.el.querySelector('.tk-card')?.append(this.mapEl);
+  }
+
+  /** TikTuk uygulama uyarısı (telefon bildirimi görünümünde), iki adım: itiraz → kabul. */
+  zoneAlert(onDone: () => void): void {
+    this.zoneEl?.remove();
+    const body = h('p', {}, 'Bu bölgede TikTuk park edilemez. Kiralamayı bitirmek için aracı hizmet alanındaki bir otoparka bırakın.');
+    const sub = h('small', {}, 'En yakın iade noktası: Havalimanı otoparkı · Kiralama sayacı çalışmaya devam ediyor.');
+    const btns = h('div', { class: 'tk-zone-btns' });
+    const done = () => { this.zoneEl?.remove(); this.zoneEl = null; onDone(); };
+    const step2 = () => {
+      body.textContent = 'Anlıyoruz 🙂 Ancak bu adres hizmet alanımızın dışında. Size en yakın iade noktasına (havalimanı) yönlendiriyoruz.';
+      sub.textContent = 'Köprü geçiş ücreti sürücüye aittir. İyi yolculuklar dileriz!';
+      btns.replaceChildren(h('button', { class: 'btn primary tk-zone-ok', onclick: done }, '…Tamam. Havalimanına dön'));
+    };
+    btns.append(
+      h('button', { class: 'btn primary tk-zone-argue', onclick: step2 }, 'Ama evim şurada! 🏠'),
+      h('button', { class: 'btn ghost tk-zone-ok', onclick: done }, 'Tamam…'),
+    );
+    this.zoneEl = h(
+      'div',
+      { class: 'tk-zone', role: 'alertdialog', 'aria-label': 'TikTuk: hizmet alanı dışındasınız' },
+      h('div', { class: 'tk-zone-head' }, h('span', { class: 'tk-zone-logo' }, 'T'), h('b', {}, 'TikTuk'), h('small', {}, 'şimdi')),
+      h('h3', {}, '⛔ Hizmet alanı dışındasınız'),
+      body,
+      sub,
+      btns,
+    );
+    this.el.append(this.zoneEl);
+  }
+
+  /** Kaptanın söylenme balonu (sinirlenme sahnesi) */
+  rant(text: string): void {
+    let el = this.el.querySelector<HTMLElement>('.tk-rant');
+    if (!el) {
+      el = h('div', { class: 'tk-rant', 'aria-live': 'polite' });
+      this.el.append(el);
+    }
+    el.textContent = text;
+    el.hidden = !text;
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
   }
 
   notice(text: string, kind: 'ok' | 'warn' | 'cash' = 'ok', ms = 2200): void {
@@ -227,15 +344,15 @@ export class TikTakHud {
     const panel = h(
       'div',
       { class: 'panel glass scrollable tk-brief' },
-      h('h2', {}, 'TikTak Macerası'),
-      h('p', {}, 'Havalimanına indin. Bir TikTak kirala, otoyola çık, asma köprüden geç… ve geri dön. Neden? Çünkü yapabilirsin.'),
+      h('h2', {}, 'TikTuk Macerası'),
+      h('p', {}, 'Havalimanına indin. Ev, köprünün karşı yakasında. Bir TikTuk kirala, köprüden geç, evin önüne park et. Ne ters gidebilir ki?'),
       h(
         'ul',
         { class: 'tk-list' },
         touch ? li('Sol:', 'direksiyon — sürükle.') : li('A / D, ← / →:', 'direksiyon.'),
         touch ? li('Sağ:', 'GAZ ve FREN (durunca geri vites).') : li('W / ↑:', 'gaz.  S / ↓ / Boşluk: fren, durunca geri.'),
         li('Korna:', touch ? '📯 düğmesi.' : 'H.'),
-        li('Görev:', 'güzergâhı tamamla, aracı otoparktaki İADE alanına bırak.'),
+        li('Görev:', 'eve git. Kiralamayı bitirmek için aracı bir İADE alanına bırak.'),
         li('Sayaçlar:', 'kira, köprü ve her şey canlı işler. Ücretler mizahidir.'),
       ),
       h('button', { class: 'btn primary', onclick: () => { this.closeOverlay(); onStart(); } }, 'Kontağı çevir'),
@@ -256,13 +373,14 @@ export class TikTakHud {
       'div',
       { class: `tk-badge${r.plannerNew ? ' new' : ''}` },
       h('span', { class: 'tk-cup' }, '🏆'),
-      h('div', {}, h('small', {}, r.plannerNew ? 'YENİ BAŞARI' : 'BAŞARI (zaten sende)'), h('b', {}, 'Asrın Ulaşım Planlamacısı'), h('p', {}, 'Hiçbir yere varmadan yolculuğunu başarıyla tamamladın.')),
+      h('div', {}, h('small', {}, r.plannerNew ? 'YENİ BAŞARI' : 'BAŞARI (zaten sende)'), h('b', {}, 'Asrın Ulaşım Planlamacısı'), h('p', {}, r.plannerText)),
     );
     const others = r.achievements.filter((a) => a.id !== 'transportPlanner');
     const panel = h(
       'div',
       { class: 'panel glass scrollable tk-report' },
       h('h2', {}, 'Yolculuk Tamamlandı'),
+      h('p', { class: 'tk-summary' }, `Eve ${Math.round(r.homeLeft / 10) * 10} metre kala geri döndün.`),
       badge,
       ...others.map((d) => h('div', { class: 'ach-chip' }, h('span', {}, '🏆'), h('b', {}, d.title), h('small', {}, d.text))),
       h('p', { class: 'tk-verdict' }, VERDICTS[Math.floor(Math.random() * VERDICTS.length)]),
@@ -271,7 +389,8 @@ export class TikTakHud {
         { class: 'stats' },
         stat('Gidilen mesafe', fmtKm(r.distance)),
         stat('Süre', fmtTime(r.time) + (r.bestTime ? ' ★' : '')),
-        stat('Varılan yer', 'Başladığın yer'),
+        stat('Varılan yer', 'Havalimanı (yine)'),
+        stat('Eve kalan', `${Math.round(r.homeLeft)} m`, 'hot'),
         stat('Kiralama', fmtTL(r.rent)),
         stat(`Köprü (${r.tollCount}×)`, fmtTL(r.toll)),
         stat(r.bumps ? `Kaporta (${r.bumps} sürtme)` : 'Kaporta', fmtTL(r.damage)),

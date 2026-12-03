@@ -16,7 +16,7 @@ export function xpForLevel(level: number): number {
 export const RANKS: readonly { level: number; title: string }[] = [
   { level: 1, title: 'Yamukluk Stajyeri' },
   { level: 5, title: 'Masa Örtüsü Zabiti' },
-  { level: 10, title: 'TikTak Navigasyon Uzmanı' },
+  { level: 10, title: 'TikTuk Navigasyon Uzmanı' },
   { level: 15, title: 'Yamukluk Başmühendisi' },
   { level: 20, title: 'DP Efsanesi' },
   { level: 30, title: 'Uluslararası Düzlük Bakanı' },
@@ -88,8 +88,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'straightestCaptain', title: 'Dünyanın En Düz Kaptanı', text: 'Su terazisi seni referans alıyor.', how: 'En az bir arıza yaşanan vardiyayı 92+ puanla bitir.', xp: 100 },
   { id: 'yamukPhd', title: 'Yamukluk Doktorası', text: 'Tez konusu: “Gemi neden hep yamuk görünür?”', how: '10 DP vardiyası tamamla.', xp: 120 },
   { id: 'tablecloth', title: 'Masa Örtüsü Operasyonu', text: 'Yemek salonundaki örtü nihayet düz.', how: 'Yamukluk Avı’nda bir masa örtüsünü düzelt.', xp: 30 },
-  { id: 'bridgeAndBack', title: 'Köprüden Geçtim Geldim', text: 'Gittin, geçtin, döndün.', how: 'TikTak Macerası’nda köprüden geç ve geri gel.', xp: 30 },
-  { id: 'transportPlanner', title: 'Asrın Ulaşım Planlamacısı', text: 'Hiçbir yere varmadan yolculuğunu başarıyla tamamladın.', how: 'TikTak Macerası’nı tamamla ve aracı iade et.', xp: 80 },
+  { id: 'bridgeAndBack', title: 'Köprüden Geçtim Geldim', text: 'Gittin, geçtin, evi gördün, döndün.', how: 'TikTuk Macerası’nda köprüden iki kez geç.', xp: 30 },
+  { id: 'transportPlanner', title: 'Asrın Ulaşım Planlamacısı', text: 'Eve 300 metre kala “hizmet alanı dışı” dendi; iki köprü ücretiyle havalimanına geri döndün.', how: 'TikTuk ile eve gitmeyi dene, hizmet alanı sınırından dön ve aracı havalimanında iade et.', xp: 80 },
 ];
 
 export const achievementDef = (id: AchievementId): AchievementDef => ACHIEVEMENTS.find((a) => a.id === id)!;

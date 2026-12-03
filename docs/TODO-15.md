@@ -39,10 +39,10 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] F3. Rastgele olay: yanan gemi (ateş/duman partikülü, telsizden mayday, yardım görevi).
 
 ## G) TikTuk
-- [ ] G1. TikTak adı her yerde TikTuk.
-- [ ] G2. Hikâye: havalimanından kiralama → köprü → eve çok yakın → "Bu bölgede TikTuk park edilemez / hizmet alanı dışında" → ikinci köprü ücretiyle havalimanına dönüş.
-- [ ] G3. Haritada hizmet alanı sınırı; uyarıda kaptanın sinirlenme animasyonu ve Kuzenler'den dalga mesajları; sonuçta "Eve 300 metre kala geri döndün" özeti.
-- [ ] G4. "Asrın Ulaşım Planlamacısı" açıklaması hikâyeye göre güncellenir.
+- [x] G1. TikTak adı her yerde TikTuk.
+- [x] G2. Hikâye: havalimanından kiralama → köprü → eve çok yakın → "Bu bölgede TikTuk park edilemez / hizmet alanı dışında" → ikinci köprü ücretiyle havalimanına dönüş.
+- [x] G3. Haritada hizmet alanı sınırı; uyarıda kaptanın sinirlenme animasyonu ve Kuzenler'den dalga mesajları; sonuçta "Eve 300 metre kala geri döndün" özeti.
+- [x] G4. "Asrın Ulaşım Planlamacısı" açıklaması hikâyeye göre güncellenir.
 
 ## H) Son
 - [ ] H1. SPEC §16 çözünürlüklerinde Playwright testleri + ekran görüntüleri; joystick bırakma, kayıt/devam, yatay zorunluluğu testleri.

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBucket, creased, mat, roundedRect, slab } from '../geo';
 import type { Sea } from '../sea';
 import { buildBridge, roundProfile, sweepX } from './bridge';
-import { BRIDGE_HALF, CARRIAGE, LAND_Y, LOT, PAVE_X1, ROAD_HW, TOLL_X, Track, deckY } from './route';
+import { BRIDGE_HALF, CARRIAGE, HOME, LAND_Y, LOT, PAVE_X1, ROAD_HW, TOLL_X, Track, ZONE_X, deckY } from './route';
 import { buildScenery, type Scenery } from './scenery';
 import { Terrain } from './terrain';
 import { ROAD_REPEAT, limitTexture, lotTexture, roadTexture, signTexture, stripeTexture, type SignSpec } from './textures';
@@ -120,10 +120,10 @@ export interface VehicleSet {
 }
 
 /**
- * TikTak haritası: arazi (iki yaka), yol, bariyerler, gişe, tabelalar, otopark,
+ * TikTuk haritası: arazi (iki yaka), yol, bariyerler, gişe, tabelalar, otopark,
  * asma köprü ve manzara. update(): gişe kolları, uyarı ışıkları, uçak ve tekneler.
  */
-export class TikTakWorld {
+export class TikTukWorld {
   readonly group = new THREE.Group();
   readonly track = new Track();
   readonly terrain = new Terrain(this.track);
@@ -132,6 +132,10 @@ export class TikTakWorld {
   private beacons: THREE.MeshBasicMaterial;
   private green = new THREE.MeshBasicMaterial({ color: '#36e07a' });
   private red = new THREE.MeshBasicMaterial({ color: '#ff4a3a' });
+  private zoneMat!: THREE.MeshBasicMaterial;
+  private homePin = new THREE.Group();
+  private homePinY = 0;
+  private owned: { dispose(): void }[] = [];
 
   constructor(quality: 0 | 1 | 2) {
     const step = [14, 11, 9][quality];
@@ -174,6 +178,114 @@ export class TikTakWorld {
 
     this.scenery = buildScenery(this.track, this.terrain, quality);
     this.group.add(this.scenery.group);
+    this.zoneAndHome();
+  }
+
+  // ------------------------------------------------------------ hizmet alanı sınırı + ev
+  /** Yerde kırmızı kesikli sınır, hafif parlayan “geofence” perdesi, uyarı levhası ve 300 m ötede kaptanın evi. */
+  private zoneAndHome(): void {
+    const g = new THREE.Group();
+    g.name = 'service-zone';
+    const dashMat = new THREE.MeshBasicMaterial({ color: '#ff3b2f' });
+    const dash = new THREE.CapsuleGeometry(0.35, 3.2, 2, 8);
+    dash.rotateX(Math.PI / 2);
+    this.owned.push(dashMat, dash);
+    const n = 52;
+    const dashes = new THREE.InstancedMesh(dash, dashMat, n);
+    for (let i = 0; i < n; i++) {
+      const z = -156 + i * 6.1;
+      dashes.setMatrixAt(i, mat(ZONE_X, this.terrain.height(ZONE_X, z) + 0.25, z));
+    }
+    dashes.computeBoundingSphere();
+    g.add(dashes);
+    // perde: alttan yukarı sönen kırmızı ışık
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 64;
+    const cx = c.getContext('2d')!;
+    const grad = cx.createLinearGradient(0, 64, 0, 0);
+    grad.addColorStop(0, 'rgba(255,70,50,0.75)');
+    grad.addColorStop(1, 'rgba(255,70,50,0)');
+    cx.fillStyle = grad;
+    cx.fillRect(0, 0, 4, 64);
+    const tex = new THREE.CanvasTexture(c);
+    this.zoneMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(316, 7, 1, 1), this.zoneMat);
+    curtain.rotation.y = Math.PI / 2;
+    curtain.position.set(ZONE_X, LAND_Y + 2.6, 0);
+    curtain.name = 'zone-curtain';
+    this.owned.push(tex, curtain.geometry);
+    g.add(curtain);
+    // uyarı levhası (dönüş cebinin ucunda, gelen sürücüye bakar)
+    const post = new THREE.CapsuleGeometry(0.16, 4.2, 3, 8);
+    const postMat = new THREE.MeshStandardMaterial({ color: '#9aa3ab', roughness: 0.35, metalness: 0.7 });
+    this.owned.push(post, postMat);
+    for (const dz of [-3.2, 3.2]) {
+      const m = new THREE.Mesh(post, postMat);
+      m.position.set(ZONE_X - 2, LAND_Y + 2.2, dz);
+      g.add(m);
+    }
+    const signTex = signTexture({ title: 'HİZMET ALANI SONU', sub: 'Bu bölgede TikTuk park edilemez', bg: '#c42b22' }, 7.4 / 2.2);
+    const signMat = signMaterial(signTex);
+    const signGeo = new THREE.PlaneGeometry(7.4, 2.2);
+    signGeo.rotateY(-Math.PI / 2);
+    const sign = new THREE.Mesh(signGeo, signMat);
+    sign.position.set(ZONE_X - 2.1, LAND_Y + 4.3, 0);
+    sign.name = 'zone-sign';
+    this.owned.push(signTex, signMat, signGeo);
+    g.add(sign);
+
+    // kaptanın evi: yuvarlak hatlı, sıcak renkli; üstünde süzülen konum iğnesi
+    const hy = this.terrain.height(HOME.x, HOME.z);
+    const home = new THREE.Group();
+    home.name = 'captain-home';
+    home.position.set(HOME.x, hy - 0.4, HOME.z);
+    home.rotation.y = Math.PI / 2; // kapı batıya, köprüye bakar
+    const wall = new THREE.MeshStandardMaterial({ color: '#f3d9b1', roughness: 0.8 });
+    const roofM = new THREE.MeshStandardMaterial({ color: '#c4502f', roughness: 0.7 });
+    const wood = new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.7 });
+    const glass = new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: '#ffcf6a', emissiveIntensity: 0.5, roughness: 0.3 });
+    const body = slab(roundedRect(12, 9, 1.2), 0, 6.5, 0.3);
+    const roofShape = new THREE.Shape();
+    roofShape.moveTo(-6.9, 0);
+    roofShape.lineTo(6.9, 0);
+    roofShape.quadraticCurveTo(1, 3.6, 0, 3.8);
+    roofShape.quadraticCurveTo(-1, 3.6, -6.9, 0);
+    const roof = new THREE.ExtrudeGeometry(roofShape, { depth: 10, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelSegments: 3, curveSegments: 10 });
+    roof.translate(0, 6.4, -5);
+    const chimney = new THREE.CylinderGeometry(0.55, 0.65, 3, 14);
+    chimney.translate(3.4, 9.2, 1.5);
+    const door = slab(roundedRect(1.6, 0.25, 0.12), 0, 2.6, 0.06);
+    door.translate(0, 0, 4.6);
+    const win = new THREE.SphereGeometry(0.9, 16, 10);
+    win.scale(1, 1, 0.25);
+    this.owned.push(wall, roofM, wood, glass, body, roof, chimney, door, win);
+    home.add(new THREE.Mesh(body, wall), new THREE.Mesh(roof, roofM), new THREE.Mesh(chimney, roofM), new THREE.Mesh(door, wood));
+    for (const [x, y] of [[-3.6, 3.8], [3.6, 3.8], [-3.6, 1.6], [3.6, 1.6]]) {
+      const w = new THREE.Mesh(win, glass);
+      w.position.set(x, y, 4.55);
+      home.add(w);
+    }
+    for (const o of home.children) (o as THREE.Mesh).castShadow = true;
+    g.add(home);
+    // konum iğnesi (uzaktan görünsün diye büyük; sis etkilemesin)
+    const pinMat = new THREE.MeshBasicMaterial({ color: '#ff5a4a', fog: false });
+    const pinHead = new THREE.SphereGeometry(3.2, 20, 14);
+    const pinTip = new THREE.ConeGeometry(2.1, 5.2, 18);
+    pinTip.rotateX(Math.PI);
+    pinTip.translate(0, -4, 0);
+    const dot = new THREE.SphereGeometry(1.3, 14, 10);
+    const dotMat = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
+    this.owned.push(pinMat, pinHead, pinTip, dot, dotMat);
+    const d = new THREE.Mesh(dot, dotMat);
+    d.position.z = 2.2;
+    d.scale.z = 0.4;
+    this.homePin.add(new THREE.Mesh(pinHead, pinMat), new THREE.Mesh(pinTip, pinMat), d);
+    this.homePinY = hy + 22;
+    this.homePin.position.set(HOME.x, this.homePinY, HOME.z);
+    this.homePin.name = 'home-pin';
+    g.add(this.homePin);
+    this.group.add(g);
   }
 
   // ------------------------------------------------------------ bariyerler
@@ -291,9 +403,9 @@ export class TikTakWorld {
     const gantries: [number, boolean, SignSpec][] = [
       [-365, true, { title: 'KÖPRÜ', sub: 'Karşı yaka 1 km · Orada da bir şey yok', arrow: 'up' }],
       [-205, true, { title: 'ASMA KÖPRÜ', sub: 'Geçiş ücretlidir. Dönüşü de.', arrow: 'up' }],
-      [214, true, { title: 'DÖNÜŞ', sub: 'Havalimanı · Yani geldiğin yer', arrow: 'uturn' }],
-      [205, false, { title: 'HAVALİMANI', sub: 'Köprü yine ücretli', arrow: 'up' }],
-      [-330, false, { title: 'TikTak İADE', sub: 'Hiçbir yere varmadın. Tebrikler.', arrow: 'up', bg: '#c4621c' }],
+      [214, true, { title: 'EV · 400 m', sub: 'Kaptan, neredeyse geldin!', arrow: 'up' }],
+      [205, false, { title: 'HAVALİMANI', sub: 'Köprü yine ücretli · Ev arkanda kaldı', arrow: 'up' }],
+      [-330, false, { title: 'TikTuk İADE', sub: 'Eve 300 m kalmıştı. Tebrikler.', arrow: 'up', bg: '#c4621c' }],
     ];
     const post = new THREE.CapsuleGeometry(0.22, 7.6, 3, 10);
     for (const [x, east, spec] of gantries) {
@@ -318,7 +430,7 @@ export class TikTakWorld {
     const small: [number, number, boolean, SignSpec | string][] = [
       [-300, CARRIAGE, true, { title: 'GİŞE 500 m', sub: 'HGS · OGS · Gözyaşı', bg: '#1e4f8a' }],
       [-232, CARRIAGE, true, '120'],
-      [205, CARRIAGE, true, { title: 'Karşı Yaka', sub: 'Manzara: köprü (yine)', bg: '#7a4a26' }],
+      [205, CARRIAGE, true, { title: 'Kaptanın Mahallesi', sub: 'Hoş geldin! (Şimdilik)', bg: '#7a4a26' }],
       [-215, -CARRIAGE, false, { title: 'Hiçbir Yer', sub: '0 km', bg: '#7a4a26' }],
       [-420, -18, false, { title: 'OTOPARK', sub: 'Kiralık araç iade', bg: '#1e4f8a' }],
       [240, -CARRIAGE, false, '90'],
@@ -359,6 +471,9 @@ export class TikTakWorld {
   // ------------------------------------------------------------ çerçeve
   update(dt: number, t: number, sea: Sea, vehicles: VehicleSet[]): void {
     this.scenery.update(dt, t, sea);
+    this.zoneMat.opacity = 0.55 + Math.sin(t * 2.4) * 0.25;
+    this.homePin.position.y = this.homePinY + Math.sin(t * 2) * 1.2;
+    this.homePin.rotation.y = t * 0.8;
     this.beacons.color.setRGB(Math.sin(t * 3) > 0.2 ? 1 : 0.25, 0.1, 0.08);
     // gişe kolları: yaklaşan araç varsa kalk
     let eastNear = false;
@@ -384,6 +499,8 @@ export class TikTakWorld {
   dispose(): void {
     this.green.dispose();
     this.red.dispose();
+    this.zoneMat.dispose();
+    for (const o of this.owned) o.dispose();
   }
 }
 

@@ -1,4 +1,4 @@
-/* ================================================================ TikTak HUD (TikTakScene ile lazy yüklenir) */
+/* ================================================================ TikTuk HUD (TikTukScene ile lazy yüklenir) */
 .tk-hud {
   position: absolute; inset: 0; z-index: 5;
   pointer-events: none !important;
@@ -129,6 +129,45 @@
 .tk-btns { display: flex; gap: 10px; }
 .tk-btns .btn { flex: 1; }
 
+/* Mini harita (kartın altında): hizmet alanı + sınır + ev */
+.tk-map { position: relative; margin-top: 6px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.28); line-height: 0; }
+.tk-map canvas { display: block; width: 100%; height: auto; }
+.tk-map-car { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #ffc23a; border: 2px solid #1b1b20; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); transition: left 0.1s linear, top 0.1s linear; }
+.tk-map-home, .tk-map-air { position: absolute; transform: translate(-50%, -50%); font-size: 13px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.tk-map-air { font-size: 11px; color: #fff; }
+.tk-map-lbl { position: absolute; left: 5px; bottom: 3px; font-size: 8.5px; font-weight: 900; letter-spacing: 0.4px; line-height: 1; color: #eaffea; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+
+/* Hizmet alanı dışı: TikTuk uygulama uyarısı (sağda), Kuzenler solda, kaptan repliği altta */
+.tk-zone {
+  position: absolute; z-index: 3; top: max(calc(12vh + 8px), calc(var(--pad-t) + 62px)); right: var(--pad-r); width: min(340px, 44vw);
+  padding: 10px 14px 12px; border-radius: 20px; pointer-events: auto;
+  background: rgba(250, 250, 252, 0.97); color: #1b1d2a; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+  animation: tk-zone-in 0.5s var(--ease-out) both, tk-zone-shake 0.5s 0.5s ease-in-out 1;
+}
+.tk-zone-head { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.tk-zone-head small { margin-left: auto; opacity: 0.55; font-weight: 700; }
+.tk-zone-logo { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-weight: 900; font-size: 13px; color: #fff; background: linear-gradient(135deg, #ff9a3c, #e2472f); transform: rotate(-8deg); }
+.tk-zone h3 { margin: 6px 0 3px; font-size: 16px; font-weight: 900; color: #c42b22; }
+.tk-zone p { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.tk-zone small { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; opacity: 0.6; line-height: 1.25; }
+.tk-zone-btns { display: flex; gap: 8px; margin-top: 9px; }
+.tk-zone-btns .btn { flex: 1; min-height: 44px; font-size: 13px; padding: 0 10px; }
+.tk-zone-btns .btn.ghost { flex: 0 0 auto; color: #1b1d2a; border-color: rgba(0, 0, 0, 0.2); }
+.tk-hud:has(.tk-zone) .tk-card, .tk-hud:has(.tk-zone) .tk-speedo { opacity: 0; transition: opacity 0.3s; }
+.tk-hud:has(.tk-zone) .tk-notice { display: none; }
+.tk-hud.cine-on:has(.tk-zone) .tk-family { opacity: 1; left: var(--pad-l); right: auto; top: calc(12vh + 8px); }
+.tk-rant {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(12vh + 12px); transform: translateX(-50%);
+  max-width: min(520px, 60vw); padding: 8px 16px; border-radius: 18px 18px 18px 4px;
+  background: #fff; color: #4a1a10; font-size: 15px; font-weight: 900; text-align: center; line-height: 1.25;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); animation: tk-rant-in 0.35s var(--ease-out) both;
+}
+.tk-rant[hidden] { display: none; }
+.tk-summary { margin: 0; font-size: 17px; font-weight: 900; text-align: center; color: #ffd98f; }
+@keyframes tk-zone-in { from { opacity: 0; transform: translateY(-18px) scale(0.94); } }
+@keyframes tk-zone-shake { 25% { transform: translateX(-5px) rotate(-1deg); } 75% { transform: translateX(5px) rotate(1deg); } }
+@keyframes tk-rant-in { from { opacity: 0; transform: translate(-50%, 10px) scale(0.9); } }
+
 /* Alçak yatay ekran (telefon) */
 @media (max-height: 500px) {
   .tk-card { width: 184px; padding: 7px 10px 8px; }
@@ -156,6 +195,13 @@
   .tk-cup { font-size: 28px; }
   .tk-badge b { font-size: 16px; }
   .tk-list { font-size: 12.5px; }
+  .tk-map { margin-top: 4px; }
+  .tk-zone { width: min(330px, 44vw); padding: 8px 11px 10px; }
+  .tk-zone h3 { font-size: 14px; margin: 4px 0 2px; }
+  .tk-zone p { font-size: 12px; }
+  .tk-zone small { font-size: 10px; }
+  .tk-rant { font-size: 13px; padding: 6px 12px; }
+  .tk-summary { font-size: 15px; }
 }
 @media (max-height: 380px) {
   .tk-family { display: none; }
@@ -168,3 +214,6 @@
 @keyframes tk-bar-out { to { transform: scaleY(0); } }
 @keyframes tk-title { 0% { opacity: 0; transform: translateY(16px) scale(0.94); letter-spacing: 18px; } 15% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0.0; } }
 @keyframes tk-badge { 0% { transform: scale(0.7) rotate(-4deg); opacity: 0; } 60% { transform: scale(1.05) rotate(1deg); opacity: 1; } }
+
+/* Sinir sahnesinde araç kilitli: sürüş kontrolleri gizli (uyarı ve repliğe binmesin) */
+.tk-hud:has(.tk-zone) .tk-controls { visibility: hidden; }

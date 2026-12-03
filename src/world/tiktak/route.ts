@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * TikTak haritasının güzergâhı: tek yönlü kapalı döngü.
+ * TikTuk haritasının güzergâhı: tek yönlü kapalı döngü.
  * Havalimanı cebi (batı) → doğuya otoyol (z=+6) → gişe → asma köprü → doğu dönüş cebi
  * → batıya otoyol (z=-6) → köprü → gişe → havalimanı. Sağ taraf (lat > 0) daima dış kenar.
  */
@@ -20,6 +20,10 @@ export const TOLL_X = -270;
 export const LOT = { x0: -500, x1: -455, z0: -13, z1: 13 };
 export const PAVE_X1 = -456;
 export const START = { x: -486, z: 0, heading: 0 };
+/** TikTuk hizmet alanının doğu sınırı (dönüş cebinin hemen ötesi). Ötesinde park/iade yok. */
+export const ZONE_X = 322;
+/** Kaptanın evi: dönüş noktasından ~300 m ötede, hizmet alanı dışında. */
+export const HOME = { x: 598, z: 0 };
 
 /** Yol yüksekliği: karada sabit, köprüde yumuşak kemer. */
 export function deckY(x: number): number {
