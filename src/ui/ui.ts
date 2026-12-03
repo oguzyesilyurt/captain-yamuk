@@ -67,6 +67,8 @@ export interface Navigation {
   /** Kayıtlı gemi içi oturumdan devam */
   continue(): void;
   shift(): void;
+  /** Köprüüstünden gemiyi sürerek sonraki çalışma noktasına git */
+  transit(): void;
   bridge(): void;
   cabin(): void;
   hunt(): void;
@@ -343,6 +345,9 @@ export class UI {
         stat('Av XP', String(st.huntXp ?? 0)),
         stat('Radar taraması', String(st.huntScans ?? 0)),
         stat('Konum kaybı', String(st.dpFailed ?? 0)),
+        stat('Transit seyri', String(st.transits ?? 0)),
+        stat('Kurtarma', String(st.rescues ?? 0)),
+        stat('Beybaba’ya yakalanma', String(st.beybabaCaught ?? 0)),
         stat('TikTak yolculuğu', `${st.tiktakDone ?? 0} / ${st.tiktakRuns ?? 0}`),
         stat('Boşa gidilen yol', `${((st.tiktakMeters ?? 0) / 1000).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`),
         stat('Gereksiz harcama', `${Math.round(st.tiktakSpent ?? 0).toLocaleString('tr-TR')} ₺`),

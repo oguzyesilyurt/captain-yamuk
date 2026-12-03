@@ -34,9 +34,9 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] E5. Nöbette DP uzun süre kontrol edilmezse sürüklenme, heading kayması, ekranın yavaşça yamulması, Kuzenler mesajı.
 
 ## F) Gemi sürüşü ve deniz trafiği
-- [ ] F1. Transit modu: köprüüstünden gaz + dümen ile sür, sonraki çalışma noktasına git, orada DP'ye geç.
-- [ ] F2. Deniz trafiği (tekne, konteyner gemisi, balıkçı), az sayıda ve LOD'lu.
-- [ ] F3. Rastgele olay: yanan gemi (ateş/duman partikülü, telsizden mayday, yardım görevi).
+- [x] F1. Transit modu: köprüüstünden gaz + dümen ile sür, sonraki çalışma noktasına git, orada DP'ye geç.
+- [x] F2. Deniz trafiği (tekne, konteyner gemisi, balıkçı), az sayıda ve LOD'lu.
+- [x] F3. Rastgele olay: yanan gemi (ateş/duman partikülü, telsizden mayday, yardım görevi).
 
 ## G) TikTuk
 - [ ] G1. TikTak adı her yerde TikTuk.

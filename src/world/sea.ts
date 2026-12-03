@@ -114,7 +114,7 @@ export class Sea {
 
   /** Yaklaşık su yüksekliği (yatay Gerstner kayması ihmal). Gemi salınımı için. */
   heightAt(x: number, z: number, t: number): number {
-    const r = Math.hypot(x, z);
+    const r = Math.hypot(x - this.mesh.position.x, z - this.mesh.position.z);
     const fade = 1 - smooth(FADE_START, FADE_END, r);
     let y = 0;
     for (const w of WAVES) {
@@ -179,7 +179,7 @@ varying float vCrest;
 void main() {
   vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
   vec3 base = p;
-  float fade = 1.0 - smoothstep(uFade.x, uFade.y, length(base.xz));
+  float fade = 1.0 - smoothstep(uFade.x, uFade.y, length(base.xz - modelMatrix[3].xz));
   vec3 tangent = vec3(1.0, 0.0, 0.0);
   vec3 binormal = vec3(0.0, 0.0, 1.0);
   float t = uTime * uTimeScale;

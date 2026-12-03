@@ -1,0 +1,126 @@
+/* ================================================================ Transit HUD (TransitScene ile lazy yüklenir) */
+.tr-hud {
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: none !important;
+  --pad-t: calc(10px + var(--sat));
+  --pad-r: calc(12px + var(--sar));
+  --pad-b: calc(12px + var(--sab));
+  --pad-l: calc(12px + var(--sal));
+  font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none;
+}
+.tr-hud > * { pointer-events: auto; }
+.tr-hud .tr-card, .tr-hud .tr-keys { pointer-events: none; }
+
+/* Sol üst: seyir kartı */
+.tr-card {
+  position: absolute; top: var(--pad-t); left: var(--pad-l);
+  width: 214px; padding: 9px 12px 10px; border-radius: 18px;
+  display: flex; flex-direction: column; gap: 3px;
+  background: linear-gradient(150deg, rgba(20, 50, 80, 0.62), rgba(10, 28, 52, 0.72));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.tr-card h2 { margin: 0; font-size: 11px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; opacity: 0.7; }
+.tr-obj { margin: 0 0 3px; font-size: 12px; font-weight: 800; line-height: 1.25; }
+.tr-row { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.tr-row > span:first-child { font-size: 9.5px; font-weight: 900; letter-spacing: 0.9px; opacity: 0.62; width: 52px; text-transform: uppercase; }
+.tr-row b { font-size: 15px; font-weight: 900; }
+.tr-dist { display: inline-flex; align-items: center; gap: 6px; }
+.tr-arrow { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; color: #5dffa0; font-size: 16px; transition: transform 0.12s linear; }
+.tr-hud[data-arrived='true'] .tr-arrow { color: #ffd98f; }
+
+.tr-lbl { font-size: 10px; font-weight: 900; letter-spacing: 1.1px; opacity: 0.8; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+
+/* Sağ alt: gaz kolu (dikey, bırakınca yerinde kalır) */
+.tr-lever {
+  position: absolute; right: var(--pad-r); bottom: var(--pad-b);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.tr-lever-track {
+  position: relative; width: 76px; height: min(230px, calc(100dvh - var(--pad-t) - var(--pad-b) - 96px));
+  border-radius: 38px; touch-action: none;
+  background: linear-gradient(180deg, rgba(93, 255, 160, 0.28), rgba(10, 28, 52, 0.62) 72%, rgba(255, 90, 74, 0.32));
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.tr-lever-track::after { /* stop çizgisi */
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: calc(28.6% + 0px); height: 2px; background: rgba(255, 255, 255, 0.45); border-radius: 1px;
+}
+.tr-lever-knob {
+  position: absolute; left: 6px; right: 6px; height: 52px; bottom: 0; border-radius: 26px;
+  background: radial-gradient(circle at 40% 30%, #fff6dd, #f2b84b 60%, #c98a1d);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  display: grid; place-items: center; pointer-events: none;
+}
+.tr-lever-knob small { font-size: 12px; font-weight: 900; color: #3a2408; }
+
+/* Sol alt: dümen (yatay, bırakınca ortaya döner) */
+.tr-wheel {
+  position: absolute; left: var(--pad-l); bottom: var(--pad-b);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.tr-wheel-track {
+  position: relative; width: min(250px, 34vw); min-width: 180px; height: 64px; border-radius: 32px; touch-action: none;
+  background: linear-gradient(90deg, rgba(255, 90, 74, 0.28), rgba(10, 28, 52, 0.62) 50%, rgba(93, 255, 160, 0.28));
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.tr-wheel-track::after { content: ''; position: absolute; top: 10px; bottom: 10px; left: 50%; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.4); }
+.tr-wheel-knob {
+  position: absolute; top: 2px; width: 60px; height: 60px; left: calc(50% - 30px); border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #f6efe0 0 18%, transparent 19%),
+    conic-gradient(from 0deg, #8a5a2b 0 8%, transparent 8% 25%, #8a5a2b 25% 33%, transparent 33% 50%, #8a5a2b 50% 58%, transparent 58% 75%, #8a5a2b 75% 83%, transparent 83%),
+    radial-gradient(circle, transparent 0 58%, #a8743d 59% 74%, transparent 75%);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.4));
+}
+
+/* Alt orta: DP'ye geç */
+.tr-dp {
+  position: absolute; left: 50%; bottom: calc(var(--pad-b) + 8px); transform: translateX(-50%);
+  min-height: 52px; padding: 0 22px; font-size: 16px; animation: tr-pulse 1.2s ease-in-out infinite;
+}
+@keyframes tr-pulse { 50% { box-shadow: 0 0 0 8px rgba(93, 255, 160, 0.25); } }
+
+/* Üst orta: telsiz (mayday) */
+.tr-radio {
+  position: absolute; top: calc(var(--pad-t) + 4px); left: 50%; transform: translateX(-50%);
+  width: min(380px, calc(100vw - 2 * 240px)); min-width: 260px; padding: 10px 14px 12px; border-radius: 16px;
+  background: linear-gradient(160deg, rgba(60, 14, 10, 0.88), rgba(30, 10, 16, 0.9));
+  border: 1px solid rgba(255, 120, 90, 0.5); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  animation: fam-in 0.35s var(--ease-out) both;
+}
+.tr-radio[hidden] { display: none; }
+.tr-radio-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.6px; }
+.tr-radio-head span { color: #ffb4aa; }
+.tr-radio p { margin: 5px 0 0; font-size: 13px; font-weight: 700; line-height: 1.3; }
+.tr-radio-act { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.tr-radio-act .btn { min-height: 44px; flex: 1; font-size: 13px; padding: 0 10px; }
+
+.tr-keys {
+  position: absolute; left: 50%; bottom: calc(var(--pad-b) + 70px); transform: translateX(-50%);
+  font-size: 11px; font-weight: 800; opacity: 0.7; white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Kısa yatay ekranlar (telefon) */
+@media (max-height: 430px) {
+  .tr-card { width: 190px; padding: 7px 10px 8px; }
+  .tr-obj { font-size: 11px; }
+  .tr-row b { font-size: 13.5px; }
+  .tr-lever-track { width: 66px; }
+  .tr-lever-knob { height: 46px; }
+  .tr-radio { width: min(330px, calc(100vw - 2 * 215px)); min-width: 230px; padding: 8px 11px 10px; }
+  .tr-radio p { font-size: 12px; }
+}
+
+/* Bildirimler: alttaki dümen/gaz kolunu örtmesin; üst ortada, telsiz açıksa onun altında */
+#ui:has(.tr-hud) > .toast {
+  top: calc(12px + var(--sat)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+  max-width: min(440px, calc(100% - 480px)); font-size: 14px; animation-name: toast-in-top;
+}
+#ui:has(.tr-radio:not([hidden])) > .toast { top: calc(var(--sat) + 150px); }
+@media (max-height: 430px) {
+  #ui:has(.tr-hud) > .toast { max-width: min(400px, calc(100% - 440px)); font-size: 13px; }
+  #ui:has(.tr-radio:not([hidden])) > .toast { top: calc(var(--sat) + 136px); }
+}

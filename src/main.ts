@@ -87,6 +87,13 @@ ui.nav = {
     const drift = interiorProgress?.drift;
     void ui.transition(() => engine.scenes.load(() => import('./scenes/DPScene').then((m) => new m.DPScene(ui, drift))));
   },
+  transit: () => {
+    const current = engine.scenes.current;
+    if (current && 'captureProgress' in current) interiorProgress = (current as import('./scenes/HuntScene').HuntScene).captureProgress();
+    // Gemi sürülerek konuma gidildi: ihmal kaynaklı sürüklenme yok.
+    if (interiorProgress) interiorProgress = { ...interiorProgress, drift: undefined };
+    void ui.transition(() => engine.scenes.load(() => import('./scenes/TransitScene').then((m) => new m.TransitScene(ui))));
+  },
   bridge: () => void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => {
     const scene = new m.HuntScene(ui, 'bridge', interiorProgress?.sceneId ?? 'hunt');
     if (interiorProgress) scene.restoreProgress(interiorProgress);

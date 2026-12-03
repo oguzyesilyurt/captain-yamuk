@@ -511,6 +511,11 @@ export class HuntScene extends RoomScene {
       look: { x: .45, z: -2 }, label: 'DP Operasyonu', icon: '🕹️',
       run: () => this.ui.nav?.shift(),
     });
+    if (this.area.id === 'bridge') list.push({
+      id: 'helm', x: -1.95, z: -1.35, r: .9,
+      look: { x: -1.95, z: -2 }, label: 'Seyir: gemiyi sür', icon: '🧭',
+      run: () => this.ui.nav?.transit(),
+    });
     if (this.area.id === 'bridge') list.push({ id: 'daily-log', x: 2.2, z: 1.55, r: .9, look: {x:2.1,z:.9}, label: 'Seyir defterini doldur', icon: '📖', run: () => openLog(this.ui) });
     if (this.area.id === 'mess') list.push({ id: 'daily-drink', x: -.9, z: -1.7, r: .85, look: {x:-.9,z:-2.7}, label: 'Çay / kahve al', icon: '☕', run: () => openDrinks(this.ui) });
     if (this.area.id === 'deck') list.push({ id: 'daily-equipment', x: 2.7, z: .8, r: .9, look: {x:3.6,z:.8}, label: 'Ekipmanı kontrol et', icon: '🛟', run: () => openEquipment(this.ui) });
