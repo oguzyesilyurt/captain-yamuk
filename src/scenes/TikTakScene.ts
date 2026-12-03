@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { QualityProfile } from '../core/quality';
 import { isTouchDevice } from '../core/quality';
 import { Save } from '../core/save';
+import { cousinMessage, type Topic } from '../game/cousins/cousins';
 import { GameScene, type SceneContext } from '../core/scene';
 import { levelInfo, unlockAchievement, type AchievementDef, type AchievementId, type LevelInfo } from '../game/career';
 import { CarAudio } from '../game/tiktak/audio';
@@ -26,14 +27,7 @@ const TOLL_FEE = 147.5;
 const BUMP_FEE = 75;
 const RETURN_BOX = { x0: -486, x1: -472, z0: -3.4, z1: 3.4 };
 
-const SENDERS = ['Eşin', 'Kızın', 'Oğlun', 'Annen', 'Kayınço', 'Kuzen'];
-const MOCK_POOL: Record<number, string[]> = {
-  20: ['Kaptan araba mı kiralamış? Nereye gidiyor?', 'Konum attın, haritada otoyol görünüyor. Hayırdır?'],
-  40: ['Köprüye mi gidiyorsun? Neden?', 'Karşıya geçince ne yapacaksın, merak ettik.'],
-  60: ['Kira sayacını ekran görüntüsü aldım. 😂', 'Bu yolculuğun bir amacı var, değil mi?'],
-  80: ['Bu yolculuğu aile grubuna sabitledik. 📌', 'Köprü + kira = bir haftalık çay parası.'],
-  100: ['Asrın ulaşım planı. Torunlara anlatılacak.', 'Gemiyi düz tutamadın, bari yolu düz tut dedik… o da dönüş oldu.'],
-};
+const MOCK_TOPIC: Record<number, Topic> = { 20: 'tk1', 40: 'tk2', 60: 'tk3', 80: 'tk4', 100: 'tk5' };
 
 type State = 'brief' | 'run' | 'end';
 
@@ -97,7 +91,6 @@ export class TikTakScene extends GameScene {
   private mock = 0;
   private mockArmed = new Set([20, 40, 60, 80, 100]);
   private famCd = 0;
-  private lastSender = '';
   private wrongWay = 0;
   private scrapeCd = 0;
   private unlocked: AchievementDef[] = [];
@@ -216,7 +209,7 @@ export class TikTakScene extends GameScene {
     const L = t.length;
     const ms = (s: number, run: () => void) => this.milestones.push({ s, done: false, run });
     ms(25, () => this.setObjective('Gişeye ilerle — HGS hazır, cüzdan değil'));
-    ms(this.sAt('toll1'), () => this.payToll('HGS’den para çekildi bildirimi bana geldi kaptan.'));
+    ms(this.sAt('toll1'), () => this.payToll('tk-toll'));
     ms(this.sAt('bridge1in') - 40, () => {
       this.startCine('out');
       this.setObjective('Karşı yakaya geç');
@@ -225,12 +218,12 @@ export class TikTakScene extends GameScene {
     ms(this.sAt('bridge1out'), () => {
       this.setObjective('Dönüş yoluna gir');
       this.view.notice('Karşı yakaya ulaştın! Şimdi… geri dön.', 'ok', 2600);
-      this.family('Karşıya geçtin. Eee? Şimdi ne olacak?', false);
+      this.family('tk-cross', false);
     });
     ms(this.sAt('uturn'), () => {
       this.setObjective('Geri dön: yine köprü');
       this.view.notice('Dönüş yolu! Görev %50 tamamlandı… sanırım.', 'ok', 2600);
-      this.family('Dur tahmin edeyim: geri dönüyorsun.', true);
+      this.family('tk-uturn', true);
       this.addMock(12);
     });
     ms(this.sAt('bridge2in') - 30, () => {
@@ -242,7 +235,7 @@ export class TikTakScene extends GameScene {
       this.achieve('bridgeAndBack');
     });
     ms(this.sAt('toll2'), () => {
-      this.payToll('İkinci köprü ücreti de geldi. Tebrikler kaptan.');
+      this.payToll('tk-toll2');
       this.setObjective('Havalimanına dön');
     });
     ms(L - 40, () => {
@@ -299,13 +292,13 @@ export class TikTakScene extends GameScene {
     this.objective = s;
   }
 
-  private payToll(msg: string): void {
+  private payToll(topic: Topic): void {
     this.toll += TOLL_FEE;
     this.tollCount++;
     this.audio.toll();
     vibrate(30, Save.settings.vibration);
     this.view.notice(`HGS: −${fmtTL(TOLL_FEE)} · köprü geçişi`, 'cash', 2400);
-    this.family(msg, this.tollCount > 1);
+    this.family(topic, this.tollCount > 1);
     this.addMock(12);
     this.setObjective(this.tollCount === 1 ? 'Asma köprüye doğru' : 'Havalimanına dön');
   }
@@ -329,11 +322,8 @@ export class TikTakScene extends GameScene {
     this.mock = Math.min(100, this.mock + v);
   }
 
-  private family(text: string, hot: boolean): void {
-    const opts = SENDERS.filter((s) => s !== this.lastSender);
-    this.lastSender = opts[Math.floor(Math.random() * opts.length)];
-    this.view.familyMessage(this.lastSender, text, hot);
-    Save.pushChat({ at: Date.now(), from: this.lastSender, text });
+  private family(topic: Topic, hot: boolean): void {
+    this.view.familyMessage(cousinMessage(topic), hot);
     this.famCd = 4;
     Save.incStat('familyMsgs');
   }
@@ -523,7 +513,7 @@ export class TikTakScene extends GameScene {
     vibrate([50, 30, 50], Save.settings.vibration);
     this.view.notice(`Kaporta: −${fmtTL(BUMP_FEE)}`, 'warn', 1800);
     this.addMock(5);
-    if (this.bumps === 1 || this.famCd <= 0) this.family(this.bumps === 1 ? 'Kaportaya da mı para vereceğiz?' : 'Trafikte de mi yamuk kaptan?', true);
+    if (this.bumps === 1 || this.famCd <= 0) this.family('tk-bump', true);
   }
 
   private progress(): void {
@@ -550,12 +540,11 @@ export class TikTakScene extends GameScene {
     this.bumpCd = Math.max(0, this.bumpCd - dt);
     this.famCd = Math.max(0, this.famCd - dt);
     this.addMock(dt * 0.22);
-    // aile eşikleri
+    // Kuzenler eşikleri
     for (const lv of [20, 40, 60, 80, 100]) {
       if (this.mockArmed.has(lv) && this.mock >= (lv === 100 ? 99.5 : lv) && this.famCd <= 0) {
         this.mockArmed.delete(lv);
-        const pool = MOCK_POOL[lv];
-        this.family(pool[Math.floor(Math.random() * pool.length)], lv >= 60);
+        this.family(MOCK_TOPIC[lv], lv >= 60);
         break;
       }
     }

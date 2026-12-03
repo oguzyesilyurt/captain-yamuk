@@ -153,7 +153,7 @@ export function certificateTexture(title: string, sub: string): THREE.CanvasText
   return tex(c);
 }
 
-/** Aile fotoğrafı (stilize siluetler). */
+/** Kuzenler fotoğrafı (stilize siluetler). */
 export function photoTexture(seed: number): THREE.CanvasTexture {
   const [c, g] = canvas(160, 200);
   const bg = g.createLinearGradient(0, 0, 0, 200);

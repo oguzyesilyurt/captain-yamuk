@@ -39,16 +39,12 @@
 .tk-route-car { position: absolute; top: -4px; transform: translateX(-50%) scaleX(-1); font-size: 20px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); transition: left 0.2s linear; z-index: 1; }
 .tk-obj { font-size: 13px; font-weight: 900; padding: 4px 12px; border-radius: 999px; background: rgba(20, 22, 50, 0.6); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
 
-/* Sağ: aile grubu */
+/* Sağ: Kuzenler grubu */
 .tk-family { position: absolute; top: calc(var(--pad-t) + 62px); right: var(--pad-r); width: 228px; display: flex; flex-direction: column; gap: 6px; }
 .tk-msg { padding: 7px 11px 8px; border-radius: 16px 4px 16px 16px; background: linear-gradient(160deg, rgba(232, 255, 238, 0.95), rgba(205, 245, 218, 0.95)); color: #173826; box-shadow: 0 6px 16px rgba(0, 20, 40, 0.28); animation: tk-msg-in 0.45s var(--ease-out) both; transform-origin: 100% 0; }
 .tk-msg.hot { background: linear-gradient(160deg, rgba(255, 238, 226, 0.96), rgba(255, 214, 196, 0.96)); color: #4a1a10; }
 .tk-msg.leaving { animation: fade-out 0.3s ease both; }
-.tk-msg-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; white-space: nowrap; }
-.tk-msg-head span:last-child { opacity: 0.7; font-weight: 700; }
-.tk-av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 900; color: #fff; background: #2e9a63; flex: none; }
-.tk-msg.hot .tk-av { background: #e2472f; }
-.tk-msg p { margin: 2px 0 0; font-size: 12.5px; font-weight: 800; line-height: 1.25; }
+.tk-msg.hot .tk-msg p { margin: 2px 0 0; font-size: 12.5px; font-weight: 800; line-height: 1.25; }
 
 /* Hız göstergesi */
 .tk-speedo { position: absolute; left: 50%; bottom: calc(var(--pad-b) + 4px); transform: translateX(-50%); display: flex; align-items: baseline; gap: 5px; padding: 6px 16px; border-radius: 20px; background: rgba(18, 20, 44, 0.6); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
@@ -141,6 +137,8 @@
   .tk-mlbl { display: none; }
   .tk-family { width: 200px; top: calc(var(--pad-t) + 58px); }
   .tk-msg p { font-size: 11.5px; }
+  /* kısa ekranda medyalı mesaj varken yalnızca en yenisi: pedallara inmesin */
+  .tk-family:has(img) .tk-msg:nth-child(n + 2) { display: none; }
   .tk-speedo b { font-size: 28px; }
   .tk-steer { width: 220px; height: 76px; }
   .tk-steer-knob { width: 62px; height: 62px; }

@@ -1,6 +1,7 @@
 import type { AchievementDef, LevelInfo } from '../game/career';
 import type { ActiveEvent } from '../game/dp/events';
 import type { FamilyMessage } from '../game/dp/family';
+import { cousinBody } from './cousinBubble';
 import type { DPMode, Env } from '../game/dp/sim';
 import { dirToCompass } from '../game/dp/sim';
 import { h } from './ui';
@@ -58,7 +59,7 @@ export interface ShiftReport {
 export const YAMUK_LEVELS: [number, string][] = [
   [0, 'Kusursuz kaptan'],
   [25, 'Hafif şüpheli'],
-  [50, 'Aile grubunda konuşuluyor'],
+  [50, 'Kuzenler grubunda konuşuluyor'],
   [75, 'Ekran görüntüsü alındı'],
   [100, 'Uluslararası yamukluk krizi'],
 ];
@@ -288,14 +289,9 @@ export class DPHud {
     return id;
   }
 
-  /** Aile grubu mesajı: köşede, tıklanamaz (kontrolleri engellemez), kendiliğinden kaybolur. */
+  /** Kuzenler mesajı: köşede, tıklanamaz (kontrolleri engellemez), kendiliğinden kaybolur. */
   familyMessage(m: FamilyMessage): void {
-    const el = h(
-      'div',
-      { class: 'fam-msg', 'data-lv': String(m.level) },
-      h('div', { class: 'fam-head' }, h('span', { class: 'fam-av' }, m.sender[0]), h('b', {}, 'Aile Grubu'), h('span', {}, `· ${m.sender}`)),
-      h('p', {}, m.text),
-    );
+    const el = h('div', { class: 'fam-msg', 'data-lv': String(m.level) }, ...cousinBody(m, { px: m.media?.startsWith('st:') ? 52 : 64 }));
     this.family.prepend(el);
     // en fazla 3 balon; eskiler hemen çıkar
     while (this.family.children.length > 3) this.family.lastElementChild!.remove();
@@ -605,7 +601,7 @@ export class DPHud {
         stat('Ort. heading farkı', `${r.avgHeadErr.toFixed(1)}°`),
         stat('Maks. yamukluk', `%${Math.round(r.maxYamukluk)}`),
         stat('Olay', String(r.events)),
-        stat('Aile mesajı', String(r.familyMsgs)),
+        stat('Kuzen mesajı', String(r.familyMsgs)),
       ),
       h(
         'div',
@@ -629,20 +625,20 @@ export class DPHud {
 
 const pick = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
 
-/** Puan, yamukluk ve aile tepkisine göre komik vardiya değerlendirmesi. */
+/** Puan, yamukluk ve kuzen tepkisine göre komik vardiya değerlendirmesi. */
 export function shiftVerdict(r: Pick<ShiftReport, 'failed' | 'score' | 'maxYamukluk' | 'familyMsgs'>): string {
   if (r.failed)
     return pick([
-      'Konum kaybedildi! Gemi hedef alandan fazla uzaklaştı. Aile grubu çoktan haberdar.',
+      'Konum kaybedildi! Gemi hedef alandan fazla uzaklaştı. Kuzenler çoktan haberdar.',
       'Gemi kendi rotasını çizdi. Şirket buna “keşif seferi” demeyi düşünüyor.',
       'Köprüden geçip geri dönsen daha az zarar verirdin.',
     ]);
   if (r.maxYamukluk >= 99.5 && r.score >= 60) return 'Uluslararası yamukluk krizi çıktı ama vardiya bitti. Diplomatlar devrede.';
-  if (r.familyMsgs === 0 && r.score >= 70) return 'Aile grubunda derin bir sessizlik. Ya gurur duyuyorlar ya da uyuyorlar.';
+  if (r.familyMsgs === 0 && r.score >= 70) return 'Kuzenler grubunda derin bir sessizlik. Ya gurur duyuyorlar ya da uyuyorlar.';
   if (r.score >= 90) return pick(['Ufuk çizgisi seninle gurur duyuyor.', 'Su terazisi bile kıskandı.', 'Bugün gemi düzdü. Kimse inanmayacak ama düzdü.']);
-  if (r.score >= 75) return pick(['Aile grubunda sadece iki kişi dalga geçti.', 'Neredeyse düz. Masa örtüsü kadar değil ama yakın.']);
+  if (r.score >= 75) return pick(['Kuzenlerden sadece ikisi dalga geçti.', 'Neredeyse düz. Masa örtüsü kadar değil ama yakın.']);
   if (r.score >= 55) return pick(['Gemi düzdü… çoğunlukla.', 'Fotoğraf atmadan önce bir kez daha düşün.']);
-  if (r.score >= 35) return pick(['Masa örtüsü bile senden daha düz.', 'Ekran görüntüleri aile arşivine eklendi.']);
+  if (r.score >= 35) return pick(['Masa örtüsü bile senden daha düz.', 'Ekran görüntüleri kuzenler arşivine eklendi.']);
   return 'Köprüden geçip geri dönsen daha az zarar verirdin.';
 }
 

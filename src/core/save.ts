@@ -69,7 +69,7 @@ export interface SaveData {
   daily: DailyData;
   session: SessionData | null;
   chat: ChatEntry[];
-  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean };
+  meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean; chatRecent: string[] };
 }
 
 const KEY = 'captain-yamuk:save';
@@ -85,7 +85,7 @@ function defaults(): SaveData {
     daily: freshDaily(),
     session: null,
     chat: [],
-    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false },
+    meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false, chatRecent: [] },
   };
 }
 
@@ -120,6 +120,7 @@ function sanitize(raw: unknown): SaveData {
     if (typeof raw.meta.installHintDismissed === 'boolean') d.meta.installHintDismissed = raw.meta.installHintDismissed;
     if (typeof raw.meta.dailyCollapsed === 'boolean') d.meta.dailyCollapsed = raw.meta.dailyCollapsed;
     if (typeof raw.meta.dpTutorial === 'boolean') d.meta.dpTutorial = raw.meta.dpTutorial;
+    if (Array.isArray(raw.meta.chatRecent)) d.meta.chatRecent = raw.meta.chatRecent.filter((x): x is string => typeof x === 'string' && x.length < 40).slice(-60);
   }
   d.session = sanitizeSession(raw.session);
   if (Array.isArray(raw.chat)) {

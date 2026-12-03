@@ -429,11 +429,10 @@ export class DPScene extends GameScene {
     this.maxYamuk = Math.max(this.maxYamuk, this.yamukluk);
     if (this.outageMax !== null) this.outageMax = Math.max(this.outageMax, p);
 
-    // aile grubu: eşik geçişlerinde komik mesaj (tıklanamaz, kontrolleri engellemez)
+    // Kuzenler grubu: eşik geçişlerinde komik mesaj (tıklanamaz, kontrolleri engellemez)
     const msg = this.family.update(dt, this.yamukluk);
     if (msg) {
       this.view.familyMessage(msg);
-      Save.pushChat({ at: Date.now(), from: msg.sender, text: msg.text });
       if (msg.level >= 75) this.view.flash();
       vibrate(40, Save.settings.vibration);
     }

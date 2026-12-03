@@ -80,11 +80,11 @@ export interface AchievementDef {
 }
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  { id: 'firstYamuk', title: 'İlk Yamukluk', text: 'Aile grubu ilk mesajını attı. Artık geri dönüş yok.', how: 'Bir vardiyada yamukluğu %25’e çıkar.', xp: 15 },
+  { id: 'firstYamuk', title: 'İlk Yamukluk', text: 'Kuzenler grubu ilk mesajını attı. Artık geri dönüş yok.', how: 'Bir vardiyada yamukluğu %25’e çıkar.', xp: 15 },
   { id: 'straightAtLast', title: 'Gemiyi Sonunda Düz Tuttun', text: 'İlk vardiyanı konum kaybetmeden bitirdin.', how: 'Bir DP vardiyasını tamamla.', xp: 40 },
   { id: 'dpGaveUp', title: 'DP Sistemi Bile Pes Etti', text: 'Bilgisayar çöktü, kaptan çökmedi.', how: 'DP arızası ya da yeniden başlatma boyunca gemiyi 12 m içinde tut.', xp: 50 },
   { id: 'horizonPeace', title: 'Ufuk Çizgisiyle Barıştık', text: 'Uluslararası krizden kusursuz kaptanlığa döndün.', how: 'Yamukluk %75’i geçtikten sonra aynı vardiyada %5’in altına indir.', xp: 40 },
-  { id: 'familyPride', title: 'Aile Grubunun Gururu', text: 'Koca vardiya boyunca grupta tek mesaj yok. Şüpheli derecede sessiz.', how: 'Aileden hiç mesaj almadan bir vardiyayı tamamla.', xp: 60 },
+  { id: 'familyPride', title: 'Kuzenlerin Gururu', text: 'Koca vardiya boyunca grupta tek mesaj yok. Şüpheli derecede sessiz.', how: 'Kuzenlerden hiç mesaj almadan bir vardiyayı tamamla.', xp: 60 },
   { id: 'straightestCaptain', title: 'Dünyanın En Düz Kaptanı', text: 'Su terazisi seni referans alıyor.', how: 'En az bir arıza yaşanan vardiyayı 92+ puanla bitir.', xp: 100 },
   { id: 'yamukPhd', title: 'Yamukluk Doktorası', text: 'Tez konusu: “Gemi neden hep yamuk görünür?”', how: '10 DP vardiyası tamamla.', xp: 120 },
   { id: 'tablecloth', title: 'Masa Örtüsü Operasyonu', text: 'Yemek salonundaki örtü nihayet düz.', how: 'Yamukluk Avı’nda bir masa örtüsünü düzelt.', xp: 30 },

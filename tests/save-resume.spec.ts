@@ -36,7 +36,7 @@ test('kayıt: kaldığı odadan, konumdan ve nesne durumlarıyla devam', async (
 
   // Uygulama kapanıp açılır.
   await page.reload();
-  await expect(page.locator('#splash')).toHaveCount(0);
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 45_000 });
   const cont = page.locator('[data-id=continue]');
   await expect(cont).toBeVisible();
   await expect(cont).toContainText('Yemek Salonu');

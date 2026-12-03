@@ -18,14 +18,14 @@ const RADAR_COOLDOWN = 18;
 const RECROOK_CHANCE = 0.6;
 const BASE_XP: Record<ItemKind, number> = { tablecloth: 20, painting: 15, tv: 15, rug: 15, chair: 12, books: 12, glasses: 12, photo: 10 };
 
-const FIX_LINES = ['Dümdüz. Su terazisi alkışlıyor.', 'İşte kaptan dokunuşu!', 'Milimetrik. Aile grubu gururlu.', 'Bir yamuk daha tarihe karıştı.'];
+const FIX_LINES = ['Dümdüz. Su terazisi alkışlıyor.', 'İşte kaptan dokunuşu!', 'Milimetrik. Kuzenler gururlu.', 'Bir yamuk daha tarihe karıştı.'];
 const RECROOK_LINES: Record<ItemKind, string> = {
   painting: 'Bu tablo bana inat yapıyor!',
   tablecloth: 'Masa örtüsünü kim yine yamulttu?!',
   chair: 'Sandalyeyi kim çekti? Kimse mi? Tabii…',
   tv: 'Televizyon bile yalpaya uydu!',
   books: 'Kitaplar yine domino oynuyor.',
-  photo: 'Aile fotoğrafı bile bana küsmüş.',
+  photo: 'Kuzenlerle fotoğraf bile bana küsmüş.',
   rug: 'Halı kendi kendine mi yürüyor bu gemide?',
   glasses: 'Çay bardakları yine sıradan çıktı!',
 };

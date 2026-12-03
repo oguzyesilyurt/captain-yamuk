@@ -1,3 +1,5 @@
+import type { CousinLine } from '../game/cousins/cousins';
+import { cousinBody } from './cousinBubble';
 import type { AchievementDef, LevelInfo } from '../game/career';
 import { h } from './ui';
 
@@ -49,7 +51,7 @@ const MOCK_LABELS: [number, string][] = [
   [20, 'Grupta ilk “?” atıldı'],
   [40, 'Kahkaha emojileri geliyor'],
   [60, 'Ekran görüntüsü alındı'],
-  [80, 'Aile toplantısı gündemi'],
+  [80, 'Kuzenler toplantısı gündemi'],
   [99.5, 'Torunlara anlatılacak'],
 ];
 const mockLabel = (v: number) => {
@@ -183,13 +185,8 @@ export class TikTakHud {
     this.noticeTimer = window.setTimeout(() => (n.hidden = true), ms);
   }
 
-  familyMessage(sender: string, text: string, hot = false): void {
-    const el = h(
-      'div',
-      { class: `tk-msg${hot ? ' hot' : ''}` },
-      h('div', { class: 'tk-msg-head' }, h('span', { class: 'tk-av' }, sender[0]), h('b', {}, 'Aile Grubu'), h('span', {}, `· ${sender}`)),
-      h('p', {}, text),
-    );
+  familyMessage(m: CousinLine, hot = false): void {
+    const el = h('div', { class: `tk-msg${hot ? ' hot' : ''}` }, ...cousinBody(m, { px: m.media?.startsWith('st:') ? 52 : 64 }));
     this.family.prepend(el);
     while (this.family.children.length > 2) this.family.lastElementChild!.remove();
     this.later(() => {
@@ -280,7 +277,7 @@ export class TikTakHud {
         stat(r.bumps ? `Kaporta (${r.bumps} sürtme)` : 'Kaporta', fmtTL(r.damage)),
         stat('Harcanan para', fmtTL(total), 'hot'),
         stat('Elde edilen fayda', '0,00 ₺', 'zero'),
-        stat('Aile dalgası', `%${Math.round(r.mock)}`),
+        stat('Kuzen dalgası', `%${Math.round(r.mock)}`),
       ),
       h(
         'div',

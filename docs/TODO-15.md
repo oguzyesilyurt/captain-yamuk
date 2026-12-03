@@ -12,10 +12,10 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] A7. PWA ikonu: yamuk can simidi + içinde küçük dümen; tüm boyutlar, maskable, apple-touch-icon.
 
 ## B) Kuzenler grubu
-- [ ] B1. "Aile grubu" → "Kuzenler" her yerde. Göndericiler: Belemir, Berke, Oktay, Gürcan, Aslı, Oğuz, Almira. "Kızım/oğlum" hitapları kalkar.
-- [ ] B2. Karakterler: Berke ve Oğuz kaptanla uğraşır; Almira özgün çizilmiş sticker'lar atar; Belemir yurtdışı siparişi ister; Gürcan bedelli komando anıları anlatır; Oktay ve Aslı ara sıra yorum yapar.
-- [ ] B3. Prosedürel küçük görsel mesajlar (örn. yamuk park etmiş araba). Gerçek fotoğraf yok.
-- [ ] B4. Büyük mesaj havuzu, son gösterilenleri hatırlama (tekrarsız).
+- [x] B1. "Aile grubu" → "Kuzenler" her yerde. Göndericiler: Belemir, Berke, Oktay, Gürcan, Aslı, Oğuz, Almira. "Kızım/oğlum" hitapları kalkar.
+- [x] B2. Karakterler: Berke ve Oğuz kaptanla uğraşır; Almira özgün çizilmiş sticker'lar atar; Belemir yurtdışı siparişi ister; Gürcan bedelli komando anıları anlatır; Oktay ve Aslı ara sıra yorum yapar.
+- [x] B3. Prosedürel küçük görsel mesajlar (örn. yamuk park etmiş araba). Gerçek fotoğraf yok.
+- [x] B4. Büyük mesaj havuzu, son gösterilenleri hatırlama (tekrarsız).
 
 ## C) Telefon
 - [ ] C1. Telefon butonu; Kuzenler sohbeti (geçmiş dahil), uydurma sosyal akış (gerçek marka yok), galeri (yamuk fotoğraflar).

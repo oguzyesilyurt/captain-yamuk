@@ -17,7 +17,10 @@ Audio.install();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = new Engine(canvas, resolveQuality(Save.settings.quality));
 const ui = new UI(engine);
-if (import.meta.env.DEV) Object.assign(window, { __engine: engine, __save: Save });
+if (import.meta.env.DEV) {
+  Object.assign(window, { __engine: engine, __save: Save });
+  void Promise.all([import('./game/cousins/cousins'), import('./game/cousins/media')]).then(([c, m]) => Object.assign(window, { __cousins: { ...c, ...m } }));
+}
 
 // İstatistik: oturum sayısı ve gerçek (duraklatılmamış) oyun süresi.
 Save.incStat('sessions');

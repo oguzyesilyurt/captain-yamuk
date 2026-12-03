@@ -240,7 +240,7 @@ for (const s of sizes) {
       await page.getByRole('button', { name: 'Vazgeç' }).click();
       await expect(page.locator('.al-wrap')).toHaveCount(0);
 
-      // DP: brifing, alarmlar + aile mesajları + bildirim, rapor.
+      // DP: brifing, alarmlar + Kuzenler mesajları + bildirim, rapor.
       await near('bridge', 'dp-console');
       await page.locator('.cb-act').click();
       await expect(page.getByRole('button', { name: 'Vardiyayı başlat' })).toBeVisible();
@@ -253,9 +253,10 @@ for (const s of sizes) {
         const dp = (window as any).__dp;
         for (const k of ['dpFail', 'thruster', 'sensor']) dp.director.start(k);
         const v = dp.scene.view;
-        v.familyMessage({ level: 25, sender: 'Annem', text: 'Oğlum gemi biraz yamuk duruyor gibi, emin misin?' });
-        v.familyMessage({ level: 50, sender: 'Babam', text: 'Bizim zamanımızda gemiler dümdüz giderdi.' });
-        v.familyMessage({ level: 75, sender: 'Kuzen', text: 'Ekran görüntüsünü aldım, gruba atıyorum 📸' });
+        // en kalabalık durum: uzun metin, sticker ve fotoğraflı mesaj
+        v.familyMessage({ level: 25, from: 'Gürcan', text: 'Bedellide 21 gün boyunca hiç yamuk durmadım. Senin için endişeliyim.' });
+        v.familyMessage({ level: 50, from: 'Almira', text: 'bunu senin için çizdim', media: 'st:dumen' });
+        v.familyMessage({ level: 75, from: 'Oğuz', text: 'Senin attığın gün batımı fotoğrafı 📐', media: 'img:ufuk' });
         v.notice('Hedef alandan çok uzaklaşıyorsun!', 'warn', 60000);
         v.achievement({ title: 'Gemiyi Sonunda Düz Tuttun', xp: 50 });
       });
@@ -277,8 +278,8 @@ for (const s of sizes) {
       await expect(page.locator('.tk-hud')).toBeVisible();
       await page.evaluate(() => {
         const v = (window as any).__tk.scene.view;
-        v.familyMessage('Annem', 'Arabayı kiraladın mı? Köprüden yürüsen olmaz mıydı?');
-        v.familyMessage('Babam', 'Benzine ne kadar verdin söyle bakayım', true);
+        v.familyMessage({ from: 'Berke', text: 'Senin park tarzın bu kaptan.', media: 'img:park' });
+        v.familyMessage({ from: 'Belemir', text: 'Madem havalimanına döndün, şu parfümü alıver.' }, true);
         v.notice('Köprü geçiş ücreti: 50 ₺', 'cash', 60000);
       });
       await check('tiktak');

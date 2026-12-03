@@ -13,7 +13,7 @@
 .dp-hud .dp-ach, .dp-hud .dp-flash { pointer-events: none; }
 .dp-hud .dp-alarm .al-btn { pointer-events: auto; }
 
-/* Sol üst: durum kartı + altında aile grubu akışı */
+/* Sol üst: durum kartı + altında Kuzenler akışı */
 .dp-left {
   position: absolute; top: var(--pad-t); left: var(--pad-l);
   width: 218px; display: flex; flex-direction: column; gap: 8px;
@@ -45,7 +45,7 @@
 .dp-yamuk.crisis .dp-ylabel { color: #ff8f84; opacity: 1; animation: dp-blink 0.7s steps(2) infinite; }
 .dp-yamuk.crisis .dp-ypct { display: inline-block; animation: dp-shake 0.45s ease-in-out infinite; }
 
-/* Aile grubu balonları (mesajlaşma uygulaması hissi, tıklanamaz) */
+/* Kuzenler balonları (mesajlaşma uygulaması hissi, tıklanamaz) */
 .dp-family { display: flex; flex-direction: column; gap: 6px; }
 .fam-msg {
   position: relative; padding: 7px 11px 8px; border-radius: 4px 16px 16px 16px;
@@ -57,11 +57,6 @@
 .fam-msg.leaving { animation: fade-out 0.3s ease both; }
 .fam-msg[data-lv='75'], .fam-msg[data-lv='100'] { background: linear-gradient(160deg, rgba(255, 238, 226, 0.96), rgba(255, 214, 196, 0.96)); color: #4a1a10; }
 .fam-msg[data-lv='100'] { animation: fam-in 0.45s var(--ease-out) both, dp-shake 0.45s 0.45s ease-in-out 2; }
-.fam-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; white-space: nowrap; }
-.fam-head b { font-weight: 900; }
-.fam-head span:last-child { opacity: 0.7; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
-.fam-av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 900; color: #fff; background: #2e9a63; }
-.fam-msg[data-lv='75'] .fam-av, .fam-msg[data-lv='100'] .fam-av { background: #e2472f; }
 .fam-msg p { margin: 2px 0 0; font-size: 12.5px; font-weight: 800; line-height: 1.25; }
 
 /* %75: ekran görüntüsü flaşı */

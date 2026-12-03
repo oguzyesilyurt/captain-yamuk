@@ -404,3 +404,20 @@ html, body {
 /* Anında basılma geri bildirimi (fastTap .pressed ekler): basarken geçiş beklenmez */
 .pressed { transition-duration: 0s !important; }
 .hn-radar.pressed, .daily-toggle.pressed, .toggle.pressed { transform: scale(0.95); }
+
+/* Kuzenler balonu ortak parçaları (DP, TikTuk, telefon) */
+.cz-head { display: flex; align-items: center; gap: 5px; font-size: 10.5px; white-space: nowrap; min-width: 0; }
+.cz-head b { font-weight: 900; }
+.cz-head span:last-child { opacity: 0.7; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.cz-av { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 900; color: #fff; }
+.cz-sticker { display: block; margin: 3px 0 0; filter: drop-shadow(0 2px 3px rgba(0, 20, 40, 0.2)); }
+.cz-photo { display: block; margin: 4px 0 0; border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 20, 40, 0.25); }
+/* HUD balonlarında medya metnin yanında: balon yüksekliği artmaz */
+.fam-msg:has(img), .tk-msg:has(img) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+.fam-msg:has(img) .cz-head, .tk-msg:has(img) .cz-head { grid-column: 1 / -1; }
+.fam-msg:has(img) > img, .tk-msg:has(img) > img { grid-column: 2; grid-row: 2; margin: 2px 0 0; }
+.fam-msg:has(img) > p, .tk-msg:has(img) > p { grid-column: 1; grid-row: 2; }
+@media (max-height: 460px) {
+  .fam-msg .cz-photo, .tk-msg .cz-photo { width: 40px; height: 40px; border-radius: 6px; }
+  .fam-msg .cz-sticker, .tk-msg .cz-sticker { width: 36px; height: 36px; }
+}

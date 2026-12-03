@@ -321,7 +321,7 @@ export class UI {
         stat('Oturum', String(st.sessions ?? 0)),
         stat('Toplam oyun süresi', formatDuration(st.playTimeSec ?? 0)),
         stat('Başarı', `${ACHIEVEMENTS.filter((a) => Save.isUnlocked(a.id)).length} / ${ACHIEVEMENTS.length}`),
-        stat('Aile mesajı', String(st.familyMsgs ?? 0)),
+        stat('Kuzen mesajı', String(st.familyMsgs ?? 0)),
         stat('Vardiya', String(st.dpShifts ?? 0)),
         stat('Tamamlanan', String(st.dpCompleted ?? 0)),
         stat('En iyi vardiya', st.dpBestScore !== undefined ? String(st.dpBestScore) : '—'),
