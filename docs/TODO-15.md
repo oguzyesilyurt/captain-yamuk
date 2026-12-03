@@ -22,9 +22,9 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] C2. Telefondayken karakterin telefona bakma animasyonu.
 
 ## D) Yamukluk dengesi
-- [ ] D1. Her girişte farklı nesneler (kayıtlı seed), aynı anda 2-4 yamuk, max ~10°, sürekli yamukluk yok.
-- [ ] D2. Kamara çerçevesi düzeltildikten birkaç saniye sonra tekrar yamulur; kaptan söylenir (farklı replikler).
-- [ ] D3. En az 4 farklı düzeltme animasyonu (döndürüp oturtma, sallanma, kaydırma, hafif vurma), nesne türüne göre.
+- [x] D1. Her girişte farklı nesneler (kayıtlı seed), aynı anda 2-4 yamuk, max ~10°, sürekli yamukluk yok.
+- [x] D2. Kamara çerçevesi düzeltildikten birkaç saniye sonra tekrar yamulur; kaptan söylenir (farklı replikler).
+- [x] D3. En az 4 farklı düzeltme animasyonu (döndürüp oturtma, sallanma, kaydırma, hafif vurma), nesne türüne göre.
 
 ## E) Gemi hayatı
 - [ ] E1. İç mekânda hafif yalpa (kamera + sallanan lambalar), kötü havada artar; Ayarlar'da "hareket hassasiyeti".

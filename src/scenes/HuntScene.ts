@@ -17,7 +17,12 @@ import { openLog, openDrinks, openEquipment, rewardDaily } from '../ui/shiftActi
 
 const RADAR_ACTIVE = 6;
 const RADAR_COOLDOWN = 18;
-const RECROOK_CHANCE = 0.6;
+/** Yamukluk dengesi: oda başına aynı anda en az/en çok yamuk ve en büyük açı. */
+const MIN_CROOKED = 2;
+const MAX_CROOKED = 4;
+const MAX_DEG = 10;
+/** Kamara tablosu düzeltildikten bu kadar sn sonra yine yamulur (running gag). */
+const PAINTING_RECROOK: [number, number] = [4, 7];
 const BASE_XP: Record<ItemKind, number> = { tablecloth: 20, painting: 15, tv: 15, rug: 15, chair: 12, books: 12, glasses: 12, photo: 10 };
 
 const FIX_LINES = ['Dümdüz. Su terazisi alkışlıyor.', 'İşte kaptan dokunuşu!', 'Milimetrik. Kuzenler gururlu.', 'Bir yamuk daha tarihe karıştı.'];
@@ -31,6 +36,61 @@ const RECROOK_LINES: Record<ItemKind, string> = {
   rug: 'Halı kendi kendine mi yürüyor bu gemide?',
   glasses: 'Çay bardakları yine sıradan çıktı!',
 };
+/** Kamara tablosu her yamuluşta kaptan farklı bir şey söyler (sırayla, tekrarsız). */
+const PAINTING_GRIPES = [
+  'Daha yeni düzelttim! Daha yeni!',
+  'Bu tablo bana kişisel olarak küs.',
+  'Çivisini mi değiştirsem, gemiyi mi?',
+  'Tamam, sen kazandın tablo. Şimdilik.',
+  'Gemide bir tek bu çerçeve kendi kafasına göre.',
+  'Beybaba görse “önce kendini düzelt” der.',
+  'Bir dahakine yapıştırıcıyla gelirim.',
+  'Ben düzeltiyorum, dalga yamultuyor. Adil değil.',
+  'Bu tabloya su terazisi değil, avukat lazım.',
+  'Kuzenler bunu duymasın.',
+];
+
+/** Düzeltme animasyonu türleri: nesne türüne göre. */
+type FixAnim = 'twist' | 'wobble' | 'slide' | 'tap';
+export const FIX_ANIMS: Record<ItemKind, FixAnim> = {
+  painting: 'twist', photo: 'twist', tv: 'twist',
+  chair: 'wobble', glasses: 'wobble',
+  rug: 'slide', tablecloth: 'slide',
+  books: 'tap',
+};
+const FIX_LEN: Record<FixAnim, number> = { twist: 0.9, wobble: 1.3, slide: 1.0, tap: 1.2 };
+const smoothstep = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+/** Animasyonun n (0..1) anındaki açı (derece); a: başlangıç işareti/genliği. */
+function fixAngle(kind: FixAnim, n: number, a: number): number {
+  switch (kind) {
+    case 'twist': // ters yöne fazla döndür, "tık" diye oturt
+      return n < 0.55 ? -a * 1.4 * Math.sin((n / 0.55) * Math.PI) : -a * 0.18 * Math.sin(((n - 0.55) / 0.45) * Math.PI * 2) * (1 - n);
+    case 'wobble': // yerine konur, sönümlü sallanır
+      return a * 1.2 * Math.cos(n * Math.PI * 7) * Math.exp(-n * 4.5) * (1 - n);
+    case 'slide': // yavaşça kayarak yerine gelir, ucunda küçük taşma
+      return a * 1.3 * (1 - smoothstep(n / 0.8)) - a * 0.12 * Math.sin(Math.min(1, Math.max(0, (n - 0.7) / 0.3)) * Math.PI);
+    case 'tap': { // üç hafif vuruş: her vuruşta biraz düzelir ve zıplar
+      const k = Math.min(2, Math.floor(n * 3));
+      const local = n * 3 - k;
+      const level = a * 1.2 * (1 - (k + smoothstep(local / 0.35)) / 3);
+      return level + a * 0.25 * Math.sin(Math.min(1, local / 0.35) * Math.PI) * (k < 3 ? 1 : 0);
+    }
+  }
+}
+
+/** Tohumlu rastgele (mulberry32) */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hashStr = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
 const CLEAN_LINES = ['Tertemiz. Bu oda kusursuz… şimdilik.', 'Radar sessiz. Şüpheli derecede düz.', 'Burada yamuk yok. İnanması zor.'];
 
 interface ItemState {
@@ -46,6 +106,7 @@ interface ItemState {
 
 export interface InteriorProgress {
   sceneId: 'cabin' | 'hunt';
+  seed?: number;
   items: [string, ItemState][];
   visited: RoomId[];
 }
@@ -69,6 +130,9 @@ export class HuntScene extends RoomScene {
   private reacts = 0;
   private fixesThisRun = 0;
   private visited = new Set<RoomId>();
+  /** Devam eden düzeltme animasyonu (D3) */
+  private fixAnim: { it: HuntItem; kind: FixAnim; t: number; len: number; a: number } | null = null;
+  private gripeIdx = Math.floor(Math.random() * PAINTING_GRIPES.length);
   private restored = false;
   private crew: CrewPatrol | null = null;
   /** "Devam Et": ilk odaya girince uygulanacak konum */
@@ -136,20 +200,54 @@ export class HuntScene extends RoomScene {
     }
   }
 
+  // ---------------------------------------------------------------- yamukluk dengesi
+  /**
+   * Odaya ilk girişte hangi nesnelerin yamuk olduğu oturum tohumuyla seçilir:
+   * her yeni vardiyada farklı nesneler, devam edince aynıları. Oda başına 2-4 yamuk, en fazla 10°.
+   */
+  private planRoom(id: RoomId): void {
+    const fresh = this.area.items.filter((it) => !this.state.has(it.key));
+    if (!fresh.length) return;
+    const r = rng(this.sessionSeed ^ hashStr(id));
+    const order = [...fresh].sort(() => r() - 0.5);
+    const already = this.area.items.filter((it) => this.state.get(it.key)?.crooked).length;
+    const want = Math.min(order.length, Math.max(0, MIN_CROOKED + Math.floor(r() * (MAX_CROOKED - MIN_CROOKED + 1)) - already));
+    order.forEach((it, i) => {
+      const crooked = i < want;
+      const deg = crooked ? (r() < 0.5 ? -1 : 1) * Math.min(MAX_DEG, it.maxDeg) * (0.55 + r() * 0.45) : 0;
+      this.state.set(it.key, { deg, shown: deg, vel: 0, crooked, timer: -1 });
+    });
+  }
+
+  /** Bir odadaki yamuk sayısı (anahtar öneki ile; oda yüklü olmasa da). */
+  private crookedIn(room: string): number {
+    let n = 0;
+    for (const [k, st] of this.state) if (st.crooked && k.startsWith(`${room}/`)) n++;
+    return n;
+  }
+
+  /** Düzeltmeden sonra: oda 2'nin altına inince bir süre sonra başka bir nesne yamulur. */
+  private scheduleRecrook(room: string, fixedKey: string): void {
+    if (fixedKey === 'cabin/painting') {
+      const st = this.state.get(fixedKey)!;
+      st.timer = PAINTING_RECROOK[0] + Math.random() * (PAINTING_RECROOK[1] - PAINTING_RECROOK[0]);
+      return;
+    }
+    if (this.crookedIn(room) >= MIN_CROOKED) return;
+    const keys = [...this.state.keys()].filter((k) => k.startsWith(`${room}/`) && k !== fixedKey && k !== 'cabin/painting' && !this.state.get(k)!.crooked && this.state.get(k)!.timer < 0);
+    const k = keys[Math.floor(Math.random() * keys.length)];
+    if (k) this.state.get(k)!.timer = 25 + Math.random() * 25;
+  }
+
   // ---------------------------------------------------------------- odalar
   private enter(id: RoomId, from: RoomId | null): void {
     this.stopRadarVisuals();
     this.crew?.dispose();
     this.area = buildArea(id, this.trophies, ACHIEVEMENTS.length);
     this.crew = new CrewPatrol(this.area.room,id);
+    this.planRoom(id);
     for (const it of this.area.items) {
-      let st = this.state.get(it.key);
-      if (!st) {
-        const sign = Math.random() < 0.5 ? -1 : 1;
-        const deg = sign * it.maxDeg * (0.45 + Math.random() * 0.55);
-        st = { deg, shown: deg, vel: 0, crooked: true, timer: -1 };
-        this.state.set(it.key, st);
-      }
+      const st = this.state.get(it.key)!;
       st.shown = st.deg;
       st.vel = 0;
       it.set((st.shown * Math.PI) / 180);
@@ -283,7 +381,11 @@ export class HuntScene extends RoomScene {
     st.deg = 0;
     st.vel = 0;
     st.crooked = false;
-    st.timer = Math.random() < RECROOK_CHANCE ? 30 + Math.random() * 40 : -1;
+    st.timer = -1;
+    this.scheduleRecrook(it.key.split('/')[0], it.key);
+    // nesne türüne göre bitiş animasyonu
+    const kind = FIX_ANIMS[it.kind];
+    this.fixAnim = { it, kind, t: 0, len: FIX_LEN[kind], a: (Math.sign(st.shown) || 1) * 5 };
     const bonus = Math.max(0, Math.min(8, Math.round(10 - r.time)));
     const xp = BASE_XP[it.kind] + bonus;
     Save.addXp(xp);
@@ -293,7 +395,7 @@ export class HuntScene extends RoomScene {
     if (it.key === 'cabin/painting') Save.incStat('paintingFixes');
     Save.incStat('huntXp', xp);
     this.fixesThisRun++;
-    this.captain.play('cheer');
+    this.captain.play(kind === 'tap' ? 'interact' : 'cheer');
     const line = FIX_LINES[Math.floor(Math.random() * FIX_LINES.length)];
     this.say(`${line} +${xp} XP${bonus ? ' (hız bonusu!)' : ''}`, 2400);
     if (it.kind === 'tablecloth') {
@@ -453,9 +555,14 @@ export class HuntScene extends RoomScene {
         st.timer = 4;
         continue;
       }
+      // odada zaten çok yamuk varsa bekle
+      if (this.crookedIn(key.split('/')[0]) >= MAX_CROOKED) {
+        st.timer = 10;
+        continue;
+      }
       const sign = Math.random() < 0.5 ? -1 : 1;
-      const max = here?.maxDeg ?? 20;
-      st.deg = sign * max * (0.5 + Math.random() * 0.5);
+      const max = Math.min(MAX_DEG, here?.maxDeg ?? MAX_DEG);
+      st.deg = sign * max * (0.55 + Math.random() * 0.45);
       st.crooked = true;
       st.timer = -1;
       if (!here) {
@@ -468,13 +575,28 @@ export class HuntScene extends RoomScene {
         this.lookAt(here.center.getWorldPosition(TMP).x, TMP.z);
         this.captain.play(this.reacts % 2 ? 'surprised' : 'angry');
       }
-      this.say(RECROOK_LINES[here.kind], 2600);
+      this.say(key === 'cabin/painting' ? PAINTING_GRIPES[this.gripeIdx++ % PAINTING_GRIPES.length] : RECROOK_LINES[here.kind], 2600);
       this.hudKey = '';
     }
 
     // yaylar (mini oyundaki nesne hariç)
+    const fa = this.fixAnim;
+    if (fa) {
+      fa.t += dt;
+      const n = fa.t / fa.len;
+      const st = this.state.get(fa.it.key)!;
+      if (n >= 1 || st.crooked || !this.area.items.includes(fa.it)) {
+        this.fixAnim = null;
+        if (!st.crooked) { st.shown = 0; st.vel = 0; }
+      } else {
+        // mini oyunun bıraktığı açıdan yumuşak giriş (zıplama yok)
+        st.shown = fixAngle(fa.kind, n, fa.a) * smoothstep(n / 0.12);
+        st.vel = 0;
+        fa.it.set((st.shown * Math.PI) / 180);
+      }
+    }
     for (const it of this.area.items) {
-      if (this.align?.item === it) continue;
+      if (this.align?.item === it || this.fixAnim?.it === it) continue;
       const st = this.state.get(it.key)!;
       const acc = -40 * (st.shown - st.deg) - 5 * st.vel;
       st.vel += acc * dt;
@@ -504,13 +626,14 @@ export class HuntScene extends RoomScene {
   }
 
   captureProgress(): InteriorProgress {
-    return { sceneId: this.id, items: [...this.state].map(([k, v]) => [k, { ...v }]), visited: [...this.visited] };
+    return { sceneId: this.id, seed: this.sessionSeed, items: [...this.state].map(([k, v]) => [k, { ...v }]), visited: [...this.visited] };
   }
 
   restoreProgress(progress: InteriorProgress): void {
     this.restored = true;
     this.state = new Map(progress.items.map(([k, v]) => [k, { ...v }]));
     this.visited = new Set(progress.visited);
+    if (progress.seed !== undefined) this.sessionSeed = progress.seed;
   }
 
   /** Kaldığı yerden devam için oturum özeti. */
