@@ -393,6 +393,12 @@ export abstract class RoomScene extends GameScene {
     this.fit = clamp(4.6 / Math.tan(Math.min(hf, vf * 1.55)), 7, 16);
   }
 
+  /** Basılı joystick/tuşları bırakır (ör. telefon açılınca). */
+  protected joyRelease(): void {
+    this.keys.clear();
+    this.joy.release();
+  }
+
   override onPause(): void {
     this.keys.clear();
     this.joy.release();

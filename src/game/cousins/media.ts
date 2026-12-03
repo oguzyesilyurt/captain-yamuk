@@ -454,6 +454,63 @@ const PHOTOS: Record<string, Draw> = {
     g.fill();
     g.restore();
   },
+  gemi: (g, s) => {
+    const sky = g.createLinearGradient(0, 0, 0, s);
+    sky.addColorStop(0, '#bfe4f7');
+    sky.addColorStop(1, '#f4fbff');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, s, s);
+    waves(g, s, s * 0.64, SEA, 0.01);
+    g.save();
+    g.translate(s * 0.5, s * 0.62);
+    g.rotate(-0.1);
+    g.beginPath();
+    g.moveTo(-s * 0.36, -s * 0.06);
+    g.lineTo(s * 0.4, -s * 0.06);
+    g.quadraticCurveTo(s * 0.32, s * 0.08, s * 0.2, s * 0.08);
+    g.lineTo(-s * 0.3, s * 0.08);
+    g.closePath();
+    g.fillStyle = RED;
+    g.fill();
+    rr(g, -s * 0.28, -s * 0.2, s * 0.22, s * 0.14, s * 0.03);
+    g.fillStyle = CREAM;
+    g.fill();
+    for (let i = 0; i < 3; i++) {
+      rr(g, -s * 0.02 + i * s * 0.11, -s * 0.16, s * 0.09, s * 0.1, s * 0.015);
+      g.fillStyle = ['#e2472f', '#2f7fd8', '#f2b84b'][i];
+      g.fill();
+    }
+    g.restore();
+  },
+  cay: (g, s) => {
+    g.fillStyle = '#f6e7d2';
+    g.fillRect(0, 0, s, s);
+    g.beginPath();
+    g.ellipse(s * 0.5, s * 0.78, s * 0.3, s * 0.07, 0, 0, Math.PI * 2);
+    g.fillStyle = '#fff';
+    g.fill();
+    g.save();
+    g.translate(s * 0.5, s * 0.76);
+    g.rotate(0.14);
+    // ince belli bardak
+    g.beginPath();
+    g.moveTo(-s * 0.14, -s * 0.5);
+    g.quadraticCurveTo(-s * 0.06, -s * 0.28, -s * 0.12, 0);
+    g.lineTo(s * 0.12, 0);
+    g.quadraticCurveTo(s * 0.06, -s * 0.28, s * 0.14, -s * 0.5);
+    g.closePath();
+    g.fillStyle = 'rgba(255,255,255,.5)';
+    g.fill();
+    g.beginPath();
+    g.moveTo(-s * 0.115, -s * 0.4);
+    g.quadraticCurveTo(-s * 0.06, -s * 0.26, -s * 0.11, -s * 0.02);
+    g.lineTo(s * 0.11, -s * 0.02);
+    g.quadraticCurveTo(s * 0.06, -s * 0.26, s * 0.115, -s * 0.4);
+    g.closePath();
+    g.fillStyle = '#b5401c';
+    g.fill();
+    g.restore();
+  },
 };
 
 export const STICKER_IDS = Object.keys(STICKERS).map((k) => `st:${k}`);

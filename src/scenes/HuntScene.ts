@@ -5,6 +5,8 @@ import type { SceneContext } from '../core/scene';
 import { ACHIEVEMENTS, unlockAchievement } from '../game/career';
 import { AlignGame, type AlignResult } from '../ui/alignGame';
 import '../ui/hunt.css';
+import { Phone } from '../ui/phone';
+import { cousinMessage } from '../game/cousins/cousins';
 import { h, type UI } from '../ui/ui';
 import { ROOM_TITLES, buildArea, type HuntArea, type HuntItem, type ItemKind, type RoomId } from '../world/hunt';
 import { Cabin } from '../world/cabin';
@@ -74,6 +76,10 @@ export class HuntScene extends RoomScene {
   private sessionTimer = 0;
   private sessionSeed = (Math.random() * 2 ** 32) >>> 0;
   private sessionClock = 8 * 60;
+  // telefon
+  private phone: Phone;
+  private viewShift = 0;
+  private chatIn = 45 + Math.random() * 40;
 
   // radar
   private radarT = -1; // etkin süre sayacı
@@ -99,7 +105,12 @@ export class HuntScene extends RoomScene {
     const got = Save.get().achievements;
     this.trophies = ACHIEVEMENTS.filter((a) => got[a.id]).map((a) => ({ xp: a.xp }));
     this.radarBtn = h('button', { class: 'hn-radar', 'aria-label': 'Yamukluk Radarı', onclick: () => this.radar() }, h('span', {}, '📡', this.radarLbl));
-    this.hudEl.append(h('div', { class: 'hn-card' }, this.cardTitle, this.cardRoom, this.cardTotal, this.routes), this.radarBtn, this.fadeEl);
+    this.phone = new Phone((open) => {
+      this.captain.setPhone(open);
+      this.hudEl.classList.toggle('phone-open', open);
+      if (open) this.joyRelease();
+    });
+    this.hudEl.append(h('div', { class: 'hn-card' }, this.cardTitle, this.cardRoom, this.cardTotal, this.routes), this.radarBtn, this.fadeEl, this.phone.button, this.phone.peekEl, this.phone.panel);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x7fe0a8, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), ringMat);
     this.ring.rotation.x = -Math.PI / 2;
@@ -208,10 +219,19 @@ export class HuntScene extends RoomScene {
   }
 
   protected override canMove(): boolean {
-    return !this.align && this.pendingAlign < 0 && !this.switching;
+    return !this.align && this.pendingAlign < 0 && !this.switching && !this.phone.isOpen;
   }
 
   protected override onKey(code: string): boolean {
+    if (code === 'KeyP' && !this.align) {
+      this.phone.toggle();
+      return true;
+    }
+    if (code === 'Escape' && this.phone.isOpen) {
+      this.phone.close();
+      return true;
+    }
+    if (this.phone.isOpen) return false;
     if (code === 'KeyQ') {
       this.radar();
       return true;
@@ -379,6 +399,24 @@ export class HuntScene extends RoomScene {
   // ---------------------------------------------------------------- çerçeve
   protected override tick(dt: number, t: number): void {
     this.crew?.update(dt,this.pos,!this.canMove());
+    // telefon: kaptan bakarken kamera yaklaşır, sahne panelin solunda kalır
+    const phoneOn = this.phone.isOpen;
+    const target = phoneOn ? 0.2 : 0;
+    this.viewShift += (target - this.viewShift) * (1 - Math.exp(-dt * 6));
+    if (Math.abs(this.viewShift) < 1e-3 && !phoneOn) {
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
+      this.viewShift = 0;
+    } else {
+      const a = this.camera.aspect;
+      this.camera.setViewOffset(1000 * a, 1000, 1000 * a * this.viewShift, 0, 1000 * a, 1000);
+    }
+    if (phoneOn && !this.align) this.zoom = Math.max(0.6, this.zoom - dt * 0.8);
+    // Kuzenler ara sıra yazar (gemide gezerken)
+    this.chatIn -= dt;
+    if (this.chatIn <= 0 && !this.align && !this.switching) {
+      this.chatIn = 70 + Math.random() * 60;
+      this.phone.incoming(cousinMessage('any'));
+    }
     // otomatik kayıt: kaldığı yerden devam
     this.sessionTimer += dt;
     if (this.sessionTimer >= 4 && !this.transit) this.saveSession();
@@ -402,7 +440,7 @@ export class HuntScene extends RoomScene {
       }
     }
     this.align?.game.update(dt);
-    if (!this.align && this.zoom < 1) this.zoom = Math.min(1, this.zoom + dt * 0.25);
+    if (!this.align && !this.phone.isOpen && this.zoom < 1) this.zoom = Math.min(1, this.zoom + dt * 0.25);
 
     // tekrar yamulma sayaçları (tüm gemi)
     for (const [key, st] of this.state) {
@@ -509,6 +547,7 @@ export class HuntScene extends RoomScene {
 
   override dispose(): void {
     if (this.area && !this.switching) this.saveSession();
+    this.phone.dispose();
     this.crew?.dispose();
     this.crew = null;
     this.switching = false;

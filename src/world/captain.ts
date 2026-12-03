@@ -120,6 +120,11 @@ export class Captain {
   private blinkIn = 2.5;
   private blink = 0;
   private action: { kind: CaptainAction; t: number; len: number } | null = null;
+  private hands: Record<'l' | 'r', THREE.Group> = { l: new THREE.Group(), r: new THREE.Group() };
+  /** Elde telefon: hedef (0/1) ve yumuşatılmış ağırlık */
+  private phoneOn = 0;
+  private phoneW = 0;
+  private phone = new THREE.Group();
 
   constructor(look: Partial<CaptainLook> = {}) {
     this.group.name = 'captain';
@@ -129,6 +134,7 @@ export class Captain {
     this.buildMaterials();
     this.buildBody();
     this.buildFace();
+    this.buildPhone();
     this.group.add(this.root);
     this.root.add(this.hips);
     this.group.traverse((o) => {
@@ -152,6 +158,7 @@ export class Captain {
       shoe: std('#17171c', 0.28, 0.1),
       black: std('#141418', 0.4),
       eyeWhite: std('#fbfaf6', 0.25),
+      phone: std('#1c2230', 0.35, 0.3),
       iris: std(L.eyes, 0.3),
       tie: std('#16203a', 0.45),
       mouth: std('#6b2a24', 0.6),
@@ -284,7 +291,7 @@ export class Captain {
         ring.rotation.x = Math.PI / 2;
       }
       // el: avuç + başparmak
-      const hand = new THREE.Group();
+      const hand = this.hands[k];
       hand.position.y = -0.3;
       el.add(hand);
       this.mesh(new THREE.SphereGeometry(0.05, 14, 12), 'skin', hand).scale.set(0.95, 1.2, 0.72);
@@ -414,6 +421,33 @@ export class Captain {
     });
   }
 
+  /** Sağ elde yuvarlak köşeli telefon; ekranı kaptanın yüzüne bakar. */
+  private buildPhone(): void {
+    const ph = this.phone;
+    ph.name = 'captain-phone';
+    this.mesh(new RoundedBoxGeometry(0.074, 0.142, 0.014, 2, 0.007), 'phone', ph);
+    const screenMat = new THREE.MeshStandardMaterial({ color: 0x0b1a2a, emissive: 0x7fd0ff, emissiveIntensity: 0.75, roughness: 0.2 });
+    screenMat.name = 'captain-phone-screen';
+    this.mats.screen = screenMat;
+    const scr = this.mesh(new RoundedBoxGeometry(0.064, 0.126, 0.002, 1, 0.006), 'screen', ph, 0, 0, 0.0075);
+    scr.castShadow = false;
+    // avuçta: el kemiğinin ucunda, ekran yukarı-geri (yüze) dönük
+    ph.position.set(0.015, -0.055, 0.035);
+    ph.rotation.set(-1.25, 0, 0.12);
+    ph.scale.setScalar(0.001);
+    ph.visible = false;
+    this.hands.r.add(ph);
+  }
+
+  /** Telefona bakma: kol kalkar, baş eğilir, telefon elde belirir. */
+  setPhone(on: boolean): void {
+    this.phoneOn = on ? 1 : 0;
+  }
+
+  get phoneWeight(): number {
+    return this.phoneW;
+  }
+
   // ---------------------------------------------------------------- animasyon
   /** Tek seferlik eylem başlatır; süresini (sn) döner. Devam eden eylem varsa yerini alır. */
   play(kind: CaptainAction): number {
@@ -514,6 +548,28 @@ export class Captain {
       P.headRy *= 1 - w;
       P.headRz *= 1 - w;
     }
+
+    // ---- telefona bakma (yürürken de tutulabilir; kol ve baş bindirmesi)
+    this.phoneW += (this.phoneOn - this.phoneW) * (1 - Math.exp(-dt * 7));
+    if (this.phoneW < 0.002 && !this.phoneOn) this.phoneW = 0;
+    if (this.phoneW > 0) {
+      const q = this.phoneW;
+      const m = (key: PoseKey, v: number, wgt = q) => (P[key] += (v - P[key]) * wgt);
+      const scroll = Math.sin(t * 2.3) * 0.04 + Math.max(0, Math.sin(t * 0.9)) ** 8 * 0.12; // başparmakla kaydırma
+      m('rShRx', -0.5 + scroll * 0.3);
+      m('rShRz', 0.22);
+      m('rElRx', -1.85 + scroll);
+      m('lShRx', -0.42);
+      m('lShRz', -0.18);
+      m('lElRx', -1.55);
+      m('headRx', 0.42 + 0.03 * Math.sin(t * 0.7));
+      m('headRy', 0.08 * Math.sin(t * 0.37));
+      m('headRz', 0);
+      m('spineRx', 0.06);
+      m('brow', 0.25 * Math.max(0, Math.sin(t * 0.5)));
+    }
+    this.phone.visible = this.phoneW > 0.05;
+    this.phone.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, this.phoneW)));
 
     // ---- göz kırpma
     this.blinkIn -= dt;

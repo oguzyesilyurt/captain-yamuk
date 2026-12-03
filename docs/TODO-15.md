@@ -18,8 +18,8 @@ Sırayla ilerlenir. Her bölüm bitince `npx tsc --noEmit` + `npm run build` + i
 - [x] B4. Büyük mesaj havuzu, son gösterilenleri hatırlama (tekrarsız).
 
 ## C) Telefon
-- [ ] C1. Telefon butonu; Kuzenler sohbeti (geçmiş dahil), uydurma sosyal akış (gerçek marka yok), galeri (yamuk fotoğraflar).
-- [ ] C2. Telefondayken karakterin telefona bakma animasyonu.
+- [x] C1. Telefon butonu; Kuzenler sohbeti (geçmiş dahil), uydurma sosyal akış (gerçek marka yok), galeri (yamuk fotoğraflar).
+- [x] C2. Telefondayken karakterin telefona bakma animasyonu.
 
 ## D) Yamukluk dengesi
 - [ ] D1. Her girişte farklı nesneler (kayıtlı seed), aynı anda 2-4 yamuk, max ~10°, sürekli yamukluk yok.

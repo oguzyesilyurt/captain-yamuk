@@ -147,6 +147,8 @@ export class UI {
     window.addEventListener('resize', () => this.updateRotate());
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.busy) return;
+      // açık telefonu sahne kapatır (Esc = telefonu kapat, duraklatma değil)
+      if (this.root.querySelector('.ph-ov:not([hidden])')) return;
       if (!this.sheet.hidden) this.closeSheet();
       else if (this.mode === 'menu') return;
       else if (this.pauseOverlay.hidden) this.showPause();

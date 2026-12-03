@@ -40,6 +40,7 @@ export const ICONS = {
   ),
   lock: wrap('<rect x="5.5" y="10.5" width="13" height="9.5" rx="2.6"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'),
   chevron: wrap('<path d="M9.5 6l6 6-6 6"/>'),
+  phone: wrap('<rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M10.5 5.5h3"/><circle cx="12" cy="18" r=".9"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

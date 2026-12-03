@@ -240,6 +240,25 @@ for (const s of sizes) {
       await page.getByRole('button', { name: 'Vazgeç' }).click();
       await expect(page.locator('.al-wrap')).toHaveCount(0);
 
+      // Telefon: gelen mesaj önizlemesi, sohbet, akış, galeri
+      await page.evaluate(() => {
+        const c = (window as any).__cousins;
+        c.cousinMessage('dp2'); c.cousinMessage('tk-bump');
+        const sc = (window as any).__hunt.scene;
+        sc.phone.incoming({ from: 'Gürcan', text: 'Bedellide 21 gün boyunca hiç yamuk durmadım. Senin için endişeliyim.' });
+      });
+      await expect(page.locator('.ph-peek')).toBeVisible();
+      await check('phone-peek');
+      await page.locator('.ph-btn').click();
+      await expect(page.locator('.ph-ov')).toBeVisible();
+      await check('phone-chat');
+      for (const [tab, screen] of [['Lodos', 'phone-feed'], ['Galeri', 'phone-gallery']] as const) {
+        await page.getByRole('tab', { name: tab }).click();
+        await check(screen);
+      }
+      await page.getByRole('button', { name: 'Telefonu kapat' }).click();
+      await expect(page.locator('.ph-ov')).toBeHidden();
+
       // DP: brifing, alarmlar + Kuzenler mesajları + bildirim, rapor.
       await near('bridge', 'dp-console');
       await page.locator('.cb-act').click();
