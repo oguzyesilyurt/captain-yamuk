@@ -9,7 +9,8 @@ import { Room, V, rbox, type MatSet, type Side } from './room';
  * Her nesne bir `set(açı)` ile döndürülür; açı 0 = kusursuz hizalı.
  */
 
-export type RoomId = 'corridor' | 'cabin' | 'bridge' | 'mess' | 'lounge' | 'stairs' | 'deck';
+import { ROOM_TITLES, type RoomId } from './roomIds';
+export { ROOM_TITLES, type RoomId };
 export type ItemKind = 'painting' | 'tablecloth' | 'chair' | 'tv' | 'books' | 'photo' | 'rug' | 'glasses';
 
 export const ITEM_NAMES: Record<ItemKind, string> = {
@@ -62,15 +63,7 @@ export interface HuntArea {
   spawn(from: RoomId | null): Spawn;
 }
 
-export const ROOM_TITLES: Record<RoomId, string> = {
-  corridor: 'Koridor',
-  cabin: 'Kaptan Kabini',
-  bridge: 'Köprüüstü',
-  mess: 'Yemek Salonu',
-  lounge: 'Dinlenme Alanı',
-  stairs: 'Merdiven Holü',
-  deck: 'Açık Güverte',
-};
+
 
 // ================================================================ nesne üreticileri
 

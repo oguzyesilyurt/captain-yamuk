@@ -2,6 +2,7 @@ import './ui/styles.css';
 import { Engine } from './core/engine';
 import { resolveQuality } from './core/quality';
 import { Save } from './core/save';
+import { isRoomId } from './world/roomIds';
 import { installInputGuards } from './platform/inputGuards';
 import { setupPwa } from './platform/pwa';
 import { UI } from './ui/ui';
@@ -14,7 +15,7 @@ Audio.install();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = new Engine(canvas, resolveQuality(Save.settings.quality));
 const ui = new UI(engine);
-if (import.meta.env.DEV) (window as unknown as { __engine?: Engine }).__engine = engine;
+if (import.meta.env.DEV) Object.assign(window, { __engine: engine, __save: Save });
 
 // İstatistik: oturum sayısı ve gerçek (duraklatılmamış) oyun süresi.
 Save.incStat('sessions');
@@ -30,12 +31,19 @@ engine.onSecond(() => {
   if (engine.activeTime - countedTime >= 10) commitPlayTime();
 });
 
+/** Gemi içindeyse konum/oda/nesneler hemen yazılır (uygulama kapanabilir). */
+const saveSession = () => {
+  const cur = engine.scenes.current as { saveSession?: () => void } | null;
+  cur?.saveSession?.();
+};
+
 // Arka plana geçince duraklat + kaydet; dönüşte duraklatma menüsü ile devam.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     engine.pause('background');
     ui.showPause();
     commitPlayTime();
+    saveSession();
     Save.flush();
   } else {
     engine.resume('background');
@@ -43,6 +51,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', () => {
   commitPlayTime();
+  saveSession();
   Save.flush();
 });
 // Masaüstünde pencere odağı kaybı
@@ -57,6 +66,16 @@ const loadMenu = () => engine.scenes.load(() => import('./scenes/MenuScene').the
 let interiorProgress: import('./scenes/HuntScene').InteriorProgress | null = null;
 ui.nav = {
   menu: () => void ui.transition(loadMenu),
+  continue: () => {
+    const s = Save.get().session;
+    if (!s || !isRoomId(s.room)) return ui.nav?.cabin();
+    const room = s.room;
+    void ui.transition(() => engine.scenes.load(() => import('./scenes/HuntScene').then((m) => {
+      const scene = new m.HuntScene(ui, room, s.scene);
+      scene.resumeSession(s);
+      return scene;
+    })));
+  },
   shift: () => {
     const current = engine.scenes.current;
     if (current && 'captureProgress' in current) interiorProgress = (current as import('./scenes/HuntScene').HuntScene).captureProgress();

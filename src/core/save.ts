@@ -28,6 +28,37 @@ export function freshDaily(day = ''): DailyData {
   return { day, counts: { dp: 0, log: 0, drink: 0, fix: 0, equipment: 0 }, rewarded: [], fixedIds: [] };
 }
 
+/** Gemi içi oturum: "Devam Et" bu kayıttan aynı yere döner. */
+export interface SessionItem {
+  deg: number;
+  crooked: boolean;
+  timer: number;
+}
+export interface SessionData {
+  /** Son kayıt zamanı (ms) */
+  at: number;
+  scene: 'hunt' | 'cabin';
+  room: string;
+  x: number;
+  z: number;
+  yaw: number;
+  items: [string, SessionItem][];
+  visited: string[];
+  /** Hızlandırılmış oyun saati: gün başından dakika (E3). */
+  clock: number;
+  /** Rastgele yamukluk tohumu (D1). */
+  seed: number;
+}
+/** Kuzenler sohbet geçmişi (telefon ve DP mesajları). */
+export interface ChatEntry {
+  at: number;
+  from: string;
+  text: string;
+  /** sticker / görsel mesaj kimliği */
+  media?: string;
+}
+const CHAT_MAX = 120;
+
 export interface SaveData {
   v: number;
   settings: Settings;
@@ -36,6 +67,8 @@ export interface SaveData {
   /** Sayısal istatistikler: oturum sayısı, oyun süresi (sn) vb. */
   stats: Record<string, number>;
   daily: DailyData;
+  session: SessionData | null;
+  chat: ChatEntry[];
   meta: { createdAt: number; installHintDismissed: boolean; dailyCollapsed: boolean; dpTutorial: boolean };
 }
 
@@ -50,6 +83,8 @@ function defaults(): SaveData {
     achievements: {},
     stats: {},
     daily: freshDaily(),
+    session: null,
+    chat: [],
     meta: { createdAt: Date.now(), installHintDismissed: false, dailyCollapsed: false, dpTutorial: false },
   };
 }
@@ -86,6 +121,13 @@ function sanitize(raw: unknown): SaveData {
     if (typeof raw.meta.dailyCollapsed === 'boolean') d.meta.dailyCollapsed = raw.meta.dailyCollapsed;
     if (typeof raw.meta.dpTutorial === 'boolean') d.meta.dpTutorial = raw.meta.dpTutorial;
   }
+  d.session = sanitizeSession(raw.session);
+  if (Array.isArray(raw.chat)) {
+    d.chat = raw.chat
+      .filter((c): c is Record<string, unknown> => isObj(c) && typeof c.from === 'string' && typeof c.text === 'string' && fin(c.at))
+      .slice(-CHAT_MAX)
+      .map((c) => ({ at: c.at as number, from: (c.from as string).slice(0, 24), text: (c.text as string).slice(0, 280), ...(typeof c.media === 'string' ? { media: c.media.slice(0, 40) } : {}) }));
+  }
   if (isObj(raw.daily) && typeof raw.daily.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.daily.day)) {
     d.daily.day = raw.daily.day;
     if (isObj(raw.daily.counts)) for (const id of ['dp', 'log', 'drink', 'fix', 'equipment'] as const) {
@@ -98,6 +140,34 @@ function sanitize(raw: unknown): SaveData {
     if (Array.isArray(rewards)) d.daily.rewarded = (['dp', 'log', 'drink', 'fix', 'equipment'] as const).filter(id => rewards.includes(id) && d.daily.counts[id] >= (id === 'fix' ? 3 : 1));
   }
   return d;
+}
+
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function sanitizeSession(raw: unknown): SessionData | null {
+  if (!isObj(raw)) return null;
+  if ((raw.scene !== 'hunt' && raw.scene !== 'cabin') || typeof raw.room !== 'string' || !/^[a-z-]{2,20}$/.test(raw.room)) return null;
+  if (![raw.at, raw.x, raw.z, raw.yaw].every(fin)) return null;
+  const items: [string, SessionItem][] = [];
+  if (Array.isArray(raw.items)) for (const e of raw.items.slice(0, 200)) {
+    if (!Array.isArray(e) || typeof e[0] !== 'string' || e[0].length > 60 || !isObj(e[1])) continue;
+    const v = e[1];
+    if (!fin(v.deg) || typeof v.crooked !== 'boolean' || !fin(v.timer)) continue;
+    items.push([e[0], { deg: Math.max(-30, Math.min(30, v.deg)), crooked: v.crooked, timer: v.timer }]);
+  }
+  const visited = Array.isArray(raw.visited) ? raw.visited.filter((r): r is string => typeof r === 'string' && /^[a-z-]{2,20}$/.test(r)).slice(0, 20) : [];
+  return {
+    at: raw.at as number,
+    scene: raw.scene,
+    room: raw.room,
+    x: Math.max(-50, Math.min(50, raw.x as number)),
+    z: Math.max(-50, Math.min(50, raw.z as number)),
+    yaw: raw.yaw as number,
+    items,
+    visited,
+    clock: fin(raw.clock) ? ((raw.clock % 1440) + 1440) % 1440 : 8 * 60,
+    seed: fin(raw.seed) ? Math.floor(raw.seed) >>> 0 : 1,
+  };
 }
 
 function storage(): Storage | null {
@@ -144,6 +214,19 @@ class SaveStore {
   }
 
   /** Kaydı değiştir; yazma 500 ms sonra toplu yapılır. */
+  /** Gemi içi oturumu yazar (otomatik kayıt). */
+  setSession(s: SessionData | null): void {
+    this.update((d) => { d.session = s; });
+  }
+
+  /** Sohbet geçmişine mesaj ekler; en eski mesajlar atılır. */
+  pushChat(e: ChatEntry): void {
+    this.update((d) => {
+      d.chat.push(e);
+      if (d.chat.length > CHAT_MAX) d.chat.splice(0, d.chat.length - CHAT_MAX);
+    });
+  }
+
   update(fn: (d: SaveData) => void): void {
     fn(this.data);
     this.schedule();

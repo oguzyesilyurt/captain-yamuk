@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Save } from '../core/save';
+import { Save, type SessionData } from '../core/save';
 import { Audio } from '../game/audio';
 import type { SceneContext } from '../core/scene';
 import { ACHIEVEMENTS, unlockAchievement } from '../game/career';
@@ -69,6 +69,11 @@ export class HuntScene extends RoomScene {
   private visited = new Set<RoomId>();
   private restored = false;
   private crew: CrewPatrol | null = null;
+  /** "Devam Et": ilk odaya girince uygulanacak konum */
+  private resumeAt: { x: number; z: number; yaw: number } | null = null;
+  private sessionTimer = 0;
+  private sessionSeed = (Math.random() * 2 ** 32) >>> 0;
+  private sessionClock = 8 * 60;
 
   // radar
   private radarT = -1; // etkin süre sayacı
@@ -105,6 +110,12 @@ export class HuntScene extends RoomScene {
     await super.init(ctx);
     this.scene.add(this.ring);
     this.enter(this.start, null);
+    if (this.resumeAt) {
+      this.pos.set(this.resumeAt.x, this.resumeAt.z);
+      this.yaw = this.resumeAt.yaw;
+      this.resumeAt = null;
+      this.saveSession();
+    }
     if (!this.restored) Save.incStat(this.id === 'cabin' ? 'cabinVisits' : 'huntRuns');
     this.say('Gemide bir yerlerde yamukluk kokusu var. Radarı aç!', 3200);
     if (import.meta.env.DEV) {
@@ -136,6 +147,7 @@ export class HuntScene extends RoomScene {
     if (id === 'bridge' && from === null) this.pos.set(.9, -.95);
     this.visited.add(id);
     this.hudKey = '';
+    if (!this.resumeAt) this.saveSession();
   }
 
   private goTo(to: RoomId): void {
@@ -367,6 +379,9 @@ export class HuntScene extends RoomScene {
   // ---------------------------------------------------------------- çerçeve
   protected override tick(dt: number, t: number): void {
     this.crew?.update(dt,this.pos,!this.canMove());
+    // otomatik kayıt: kaldığı yerden devam
+    this.sessionTimer += dt;
+    if (this.sessionTimer >= 4 && !this.transit) this.saveSession();
     if (this.transit) {
       this.transit.left -= dt;
       if (this.transit.left < .25) this.fadeEl.classList.add('on');
@@ -460,7 +475,40 @@ export class HuntScene extends RoomScene {
     this.visited = new Set(progress.visited);
   }
 
+  /** Kaldığı yerden devam için oturum özeti. */
+  sessionSnapshot(): SessionData {
+    return {
+      at: Date.now(),
+      scene: this.id,
+      room: this.area.id,
+      x: this.pos.x,
+      z: this.pos.y,
+      yaw: this.yaw,
+      items: [...this.state].map(([k, v]) => [k, { deg: v.deg, crooked: v.crooked, timer: v.timer }]),
+      visited: [...this.visited],
+      clock: this.sessionClock,
+      seed: this.sessionSeed,
+    };
+  }
+
+  saveSession(): void {
+    this.sessionTimer = 0;
+    if (!this.area) return;
+    Save.setSession(this.sessionSnapshot());
+  }
+
+  /** Kayıtlı oturumdan başlat (init'ten önce çağrılır; başlangıç odası oturumun odası olmalı). */
+  resumeSession(s: SessionData): void {
+    this.restored = true;
+    this.state = new Map(s.items.map(([k, v]) => [k, { deg: v.deg, shown: v.deg, vel: 0, crooked: v.crooked, timer: v.timer }]));
+    this.visited = new Set(s.visited as RoomId[]);
+    this.resumeAt = { x: s.x, z: s.z, yaw: s.yaw };
+    this.sessionSeed = s.seed;
+    this.sessionClock = s.clock;
+  }
+
   override dispose(): void {
+    if (this.area && !this.switching) this.saveSession();
     this.crew?.dispose();
     this.crew = null;
     this.switching = false;

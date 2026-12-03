@@ -333,6 +333,7 @@ export class TikTakScene extends GameScene {
     const opts = SENDERS.filter((s) => s !== this.lastSender);
     this.lastSender = opts[Math.floor(Math.random() * opts.length)];
     this.view.familyMessage(this.lastSender, text, hot);
+    Save.pushChat({ at: Date.now(), from: this.lastSender, text });
     this.famCd = 4;
     Save.incStat('familyMsgs');
   }

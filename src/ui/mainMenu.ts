@@ -1,4 +1,6 @@
 import { ICONS, type IconName } from './icons';
+import { Save } from '../core/save';
+import { ROOM_TITLES, isRoomId } from '../world/roomIds';
 import { careerBadge, h, type UI } from './ui';
 
 interface MenuItem {
@@ -17,6 +19,14 @@ const LOCKED_LINES = [
   'Yapım aşamasında — masa örtüsü düzeltiliyor.',
 ];
 
+function ago(at: number): string {
+  const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (min < 1) return 'az önce';
+  if (min < 60) return `${min} dk önce`;
+  const hr = Math.round(min / 60);
+  return hr < 24 ? `${hr} sa önce` : `${Math.round(hr / 24)} gün önce`;
+}
+
 function icon(name: IconName): HTMLElement {
   const s = h('span', { class: 'mi-icon' });
   s.innerHTML = ICONS[name];
@@ -32,8 +42,13 @@ export class MainMenu {
   constructor(private ui: UI) {}
 
   private items(): MenuItem[] {
+    const ses = Save.get().session;
+    const resume: MenuItem[] = ses && isRoomId(ses.room)
+      ? [{ id: 'continue', label: 'Devam Et', sub: `${ROOM_TITLES[ses.room]} · ${ago(ses.at)}`, icon: 'shift', primary: true, action: () => this.ui.nav?.continue() }]
+      : [];
     return [
-      { id: 'shift', label: 'Vardiyaya Başla', sub: 'Kabinden köprüüstüne', icon: 'shift', primary: true, action: () => this.ui.nav?.cabin() },
+      ...resume,
+      { id: 'shift', label: 'Vardiyaya Başla', sub: resume.length ? 'Baştan, kabinden' : 'Kabinden köprüüstüne', icon: 'shift', primary: !resume.length, action: () => this.ui.nav?.cabin() },
       { id: 'tiktak', label: 'TikTak Macerası', sub: 'Köprüden geç, geri dön', icon: 'car', action: () => this.ui.nav?.tiktak() },
       { id: 'hunt', label: 'Yamukluk Avı', sub: 'Eğri ne varsa düzelt', icon: 'hunt', action: () => this.ui.nav?.hunt() },
       { id: 'cabin', label: 'Kaptanın Kabini', sub: 'Kişisel karargâh', icon: 'cabin', action: () => this.ui.nav?.cabin() },

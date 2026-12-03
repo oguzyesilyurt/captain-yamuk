@@ -313,3 +313,6 @@
   /* duraklat düğmesi (ölçeklenmeyen) ile hizalı kalsın */
   .dp-cam { top: -64px; right: 42px; width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
 }
+
+/* Bildirim (Kuzenler mesajı, başarı) açıkken ipuçları geçici olarak çekilir: üst üste binmesin. */
+#ui:has(.fam-msg, .dp-ach:not([hidden])) .dp-tip { visibility: hidden; }

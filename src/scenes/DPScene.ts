@@ -433,6 +433,7 @@ export class DPScene extends GameScene {
     const msg = this.family.update(dt, this.yamukluk);
     if (msg) {
       this.view.familyMessage(msg);
+      Save.pushChat({ at: Date.now(), from: msg.sender, text: msg.text });
       if (msg.level >= 75) this.view.flash();
       vibrate(40, Save.settings.vibration);
     }

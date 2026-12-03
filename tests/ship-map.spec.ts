@@ -26,13 +26,13 @@ test('bağlantılı gemi: kapılar, merdiven, çarpışma ve nesne durumu', asyn
     await expect(page.locator('.cb-act')).toBeEnabled();
     await page.keyboard.press('KeyE');
     await expect.poll(() => page.evaluate(() => (window as any).__cabin.scene.switching)).toBe(true);
-    await page.waitForTimeout(200);
-    expect(await hook()).toBe(from);
-    expect(await page.evaluate(() => {
+    // geçiş perdesi inmeden önce aynı odada kapı açılır (yük altında kare aralığı uzayabilir)
+    await expect.poll(() => page.evaluate(() => {
       let opened = false;
       (window as any).__cabin.scene.room.group.traverse((o: any) => { if (o.name === 'interactive-door' && o.rotation.y > .1) opened = true; });
       return opened;
-    })).toBe(true);
+    }), { intervals: [25], timeout: 1500 }).toBe(true);
+    expect(await hook()).toBe(from);
     await expect(page.locator('.cb-hud')).toHaveAttribute('data-room', to);
     await page.screenshot({ path: `artifacts/ship-map/${to}.png` });
   };

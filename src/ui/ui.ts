@@ -64,6 +64,8 @@ export function formatDuration(sec: number): string {
 
 export interface Navigation {
   menu(): void;
+  /** Kayıtlı gemi içi oturumdan devam */
+  continue(): void;
   shift(): void;
   bridge(): void;
   cabin(): void;
