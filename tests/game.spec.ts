@@ -60,6 +60,8 @@ for (const [width, height] of sizes) {
       await page.getByRole('button', { name: 'Vardiyaya Başla', exact: true }).click();
       await expect(page.locator('.rotate')).toBeVisible();
       await shot(page, `${width}x${height}-rotate`);
+      // Android davranışı: dokunuş tam ekrana aldı; pencereyi döndürmek için önce çık.
+      await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
       await page.setViewportSize({ width: height, height: width });
       await expect(page.locator('.rotate')).toBeHidden();
     } else {
@@ -175,11 +177,23 @@ test('Pages alt dizini, manifest, service worker ve çevrimdışı sahneler', as
   const info = await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
     const manifest = await fetch(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href).then((r) => r.json());
-    await Promise.all(manifest.icons.map((i: { src: string }) => fetch(new URL(i.src, new URL('manifest.webmanifest', location.href))).then((r) => { if (!r.ok) throw Error('icon'); })));
-    return { scope: reg.scope, manifest, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), caches: await caches.keys() };
+    // Her ikon gerçekten bildirilen boyutta bir PNG.
+    const real = await Promise.all(manifest.icons.map(async (i: { src: string; sizes: string }) => {
+      const blob = await fetch(new URL(i.src, new URL('manifest.webmanifest', location.href))).then((r) => { if (!r.ok) throw Error('icon'); return r.blob(); });
+      const bmp = await createImageBitmap(blob);
+      return `${bmp.width}x${bmp.height}` === i.sizes;
+    }));
+    const apple = await Promise.all([...document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-icon"]')].map((l) => fetch(l.href).then((r) => r.ok && l.href.includes('/captain-yamuk/'))));
+    return { scope: reg.scope, manifest, real, apple, scripts: [...document.scripts].map((s) => s.src).filter(Boolean), caches: await caches.keys() };
   });
   expect(info.scope).toContain('/captain-yamuk/');
   expect(info.manifest.start_url).toBe('./');
+  expect(info.manifest.orientation).toBe('landscape');
+  expect(info.real.every(Boolean)).toBe(true);
+  expect(info.manifest.icons.filter((i: any) => i.purpose === 'maskable').map((i: any) => i.sizes)).toEqual(['192x192', '512x512']);
+  expect(info.manifest.icons.map((i: any) => i.sizes)).toEqual(expect.arrayContaining(['48x48', '96x96', '144x144', '192x192', '512x512']));
+  expect(info.apple.length).toBeGreaterThanOrEqual(4);
+  expect(info.apple.every(Boolean)).toBe(true);
   expect(info.scripts.every((s) => s.includes('/captain-yamuk/'))).toBeTruthy();
   expect(info.caches.some((s) => s.startsWith('captain-yamuk-'))).toBeTruthy();
   await page.reload();

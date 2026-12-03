@@ -3,6 +3,7 @@ import { Engine } from './core/engine';
 import { resolveQuality } from './core/quality';
 import { Save } from './core/save';
 import { isRoomId } from './world/roomIds';
+import { installLandscapeLock } from './platform/device';
 import { installInputGuards } from './platform/inputGuards';
 import { setupPwa } from './platform/pwa';
 import { UI } from './ui/ui';
@@ -10,6 +11,7 @@ import { UI } from './ui/ui';
 import { Audio } from './game/audio';
 
 installInputGuards();
+installLandscapeLock();
 Audio.install();
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;

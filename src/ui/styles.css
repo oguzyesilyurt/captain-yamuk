@@ -142,6 +142,7 @@ html, body {
 .toggle[aria-checked='true']::before { background: #ff9d5c; }
 .toggle[aria-checked='true']::after { transform: translateX(26px); }
 .hint { font-size: 13px; opacity: 0.72; }
+.hint.small { font-size: 11.5px; opacity: 0.55; }
 /* Kısa ekranda kaydırılan panellerin ana eylemi hep görünür kalsın */
 .panel.scrollable > .btn.primary:last-child, .panel.scrollable > .tk-btns, .panel.scrollable > .dp-actions {
   position: sticky; bottom: 0; z-index: 1;

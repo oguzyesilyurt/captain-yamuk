@@ -126,7 +126,10 @@ export class UI {
       h('div', { class: 'phone' }),
       h('h2', {}, 'Telefonu yan çevir'),
       h('p', { class: 'hint' }, 'Captain Yamuk yatay ekranda oynanır.'),
+      ...(isIOS() ? [] : [h('p', { class: 'hint small' }, 'Dokun: tam ekran ve yatay kilit')]),
     );
+    this.rotateOverlay.setAttribute('role', 'alertdialog');
+    this.rotateOverlay.setAttribute('aria-label', 'Telefonu yan çevir');
 
     this.root.append(this.pauseOverlay, this.sheet, this.rotateOverlay, this.toastEl, this.veil);
 
